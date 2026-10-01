@@ -28,9 +28,9 @@
     "办公室"
   ],
   "tokenizer": {
-    "use_jieba": false
+    "use_jieba": true
   },
-  "name_mode": "enum",
+  "name_mode": "r4",
   "r4": {
     "enabled": true,
     "high_threshold": 0.75,
