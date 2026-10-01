@@ -11,7 +11,7 @@
     "DATE": "YYYY/MM/DD",
     "DATE_CHINESE": "YYYY年MM月DD日",
     "DATE_CHINESE_MONTH": "YYYY年MM月",
-    "DATE_SHORT": "MM/DD",
+    "DATE_SHORT": "MM月DD日",
     "BANK": "XX银行",
     "LOCATION": "XX",
     "ORG": "XXXX",
@@ -29,5 +29,20 @@
   ],
   "tokenizer": {
     "use_jieba": false
+  },
+  "name_mode": "enum",
+  "r4": {
+    "enabled": true,
+    "high_threshold": 0.75,
+    "low_threshold": 0.5,
+    "llm_fallback": true,
+    "feature_weights": {
+      "surname_pool_hit": 0.55,
+      "name_commonality": 0.1,
+      "surrounding_roles": 0.2,
+      "density_signal": 0.15,
+      "excluded_conflict": -0.25,
+      "digit_ratio": -0.1
+    }
   }
 }
