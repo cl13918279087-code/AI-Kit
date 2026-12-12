@@ -1,0 +1,44 @@
+# doc-redact 可选依赖（按需补装）
+# ============================================================================
+# 【Issue #84 改进 5】可选依赖分组。
+#
+# 本文件中的包**缺失不阻断投产**，只降级对应能力（doctor.py 报 WARN，
+# 并给出"缺失影响 + 是否阻断投产"）。内网离线装机可按需选择安装：
+#
+#   pip install -r requirements-optional.txt            # 全装
+#   pip install -r requirements-optional.txt -i <内网 PyPI 镜像>
+#
+# 每项的「缺失影响」见下方注释，与 doctor.py 的 OPTIONAL_PACKAGES 描述一致。
+# 外部二进制依赖（tesseract / LibreOffice / antiword）不在本文件，
+# 须由内网运维单独离线安装——见 doctor.py 的 C 段检查。
+# ============================================================================
+
+# ---- Word 文档 ----
+# 缺失影响：.doc 降级链（antiword 重建）不可用；.docx 主流程不受影响。
+python-docx>=1.1,<2
+
+# ---- Excel 电子表格 ----
+# 缺失影响：.xlsx 读写不可用（openpyxl）；.xls 读写不可用（xlrd/xlwt）。
+openpyxl>=3.1,<4
+xlrd>=2.0,<3
+xlwt>=1.5,<2
+
+# ---- PPT 演示文稿 ----
+# 缺失影响：PPT 辅助解析不可用（主流程以 lxml 为主，受影响有限）。
+python-pptx>=0.6,<2
+
+# ---- PDF 文档 ----
+# 缺失影响：文本型 PDF 提取与页面渲染不可用，扫描版 PDF 无 OCR 兜底。
+pymupdf>=1.23,<2
+
+# ---- 图片 / OCR（扫描件与 Logo 检测） ----
+# 缺失影响：扫描件 OCR 不可用（pytesseract，需另装 tesseract 二进制）；
+#           银行 Logo 启发式检测降级（opencv-python / numpy）。
+pytesseract>=0.3.10,<0.4
+numpy>=1.24,<3
+opencv-python>=4.8,<5
+
+# ---- 中文分词 ----
+# 缺失影响：mine_boundary_pairs / mine_guard_words / r4_name_scoring
+#           降级为滑窗统计（边界挖掘质量下降，不影响脱敏主流程）。
+jieba>=0.42,<1

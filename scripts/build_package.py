@@ -43,6 +43,7 @@ REQUIRED_INCLUDE = [
     "README.md",
     "LICENSE",
     "requirements.txt",
+    "requirements-optional.txt",
     "requirements-dev.txt",
     "scripts/config.json",
     "scripts/common_rules.py",
@@ -144,7 +145,17 @@ TOP_EXCLUDE = [
 ]
 
 # --- 需要在包内生成的说明文件 ---
-README_DIST = "安装与部署说明（分发包内）"
+# 【Issue #84 改进 2】条目名改为 ASCII 路径，正文标题保留中文。
+#   原名 "安装与部署说明（分发包内）" 为纯中文条目名，zipfile 会置
+#   UTF-8 通用标志位 0x800；macOS 自带 Info-ZIP 6.0 的 unzip 不支持
+#   该标志位，会报 "write error (disk full?)" / "fchmod: Bad file
+#   descriptor"，并留下乱码名残缺文件（磁盘空间充足亦然）。
+#   同类问题见已关闭 Issue #67（路径分隔符归一）。
+#   口径：**包内路径一律 ASCII**，中文标题只出现在文件正文首行。
+README_DIST = "install-notes/README.md"
+
+# 包内条目名必须全 ASCII（构建时校验，见 _assert_ascii_entries）
+ENTRY_NAME_ASCII_REQUIRED = True
 
 # ---------------------------------------------------------------------------
 # 源码文本脱敏改写（内网分发用）
@@ -555,8 +566,58 @@ def strip_pii_from_config(cfg: Dict[str, Any],
     return cfg
 
 
+def _parse_requirements(path: Path) -> Dict[str, str]:
+    """解析 requirements 文件为 {包名: 版本约束}（忽略注释与空行）。"""
+    deps: Dict[str, str] = {}
+    if not path.exists():
+        return deps
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        # 去掉行尾注释（"pkg>=1.0   # 说明"）
+        if "#" in line:
+            line = line.split("#", 1)[0].strip()
+            if not line:
+                continue
+        for sep in (">=", "<=", "==", ">", "<", "~="):
+            if sep in line:
+                name, ver = line.split(sep, 1)
+                deps[name.strip()] = f"{sep}{ver.strip()}"
+                break
+        else:
+            deps[line] = ""
+    return deps
+
+
+def _zip_write(zf: zipfile.ZipFile, arcname: str, data: bytes) -> None:
+    """
+    写入 zip 条目（【Issue #84 改进 2】）。
+
+    硬约束：条目名必须全 ASCII —— macOS 自带 Info-ZIP 6.0 的 unzip
+    不支持 UTF-8 通用标志位（0x800），非 ASCII 条目名会报
+    "write error (disk full?)" / "fchmod: Bad file descriptor"，
+    并留下乱码名残缺文件（磁盘空间充足亦然）。
+
+    口径：**包内路径一律 ASCII，中文标题只出现在文件正文首行**。
+    条目名全 ASCII 时，UTF-8 标志位本就没有适用场景
+    （该标志位仅用于声明"文件名字节按 UTF-8 解释"），
+    故不再显式置位——置了反而会让 Info-ZIP 走进它有缺陷的解码分支。
+    """
+    if ENTRY_NAME_ASCII_REQUIRED and not arcname.isascii():
+        raise ValueError(
+            f"包内条目名必须为 ASCII（macOS unzip 兼容要求），当前：{arcname!r}。"
+            f"请改用 ASCII 路径，中文标题放在文件正文首行。"
+        )
+    zi = zipfile.ZipInfo(arcname, date_time=(2026, 1, 1, 0, 0, 0))
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    zi.external_attr = 0o644 << 16
+    zf.writestr(zi, data)
+
+
 def write_dist_readme(out_zip: zipfile.ZipFile, version: str,
                       files: List[str], deps: Dict[str, str],
+                      opt_deps: Dict[str, str],
                       pii_stripped: bool) -> None:
     """在包内写入安装与部署说明。"""
     pii_section = ""
@@ -639,16 +700,40 @@ python3 scripts/endpoint_check.py --base-url https://llm-gw.corp.bank.local/v1
 
 ## 四、依赖清单
 
-运行时依赖见 `requirements.txt`（{len(deps)} 项），外部二进制另需离线安装：
+### 4.1 必装依赖（{len(deps)} 项）—— 缺失则禁止投产
+
+见 `requirements.txt`，安装：
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4.2 可选依赖（{len(opt_deps)} 项）—— 缺失只降级对应能力，不阻断投产
+
+见 `requirements-optional.txt`，按需安装：
+
+```bash
+pip install -r requirements-optional.txt
+```
+
+每项的缺失影响见该文件注释，或运行 `python3 scripts/doctor.py` 查看
+「缺失影响 + 是否阻断投产」明细。
+
+### 4.3 外部二进制 —— 须由内网运维单独离线安装
+
 - `tesseract`（含中文语言包 chi_sim）—— 扫描件 OCR
 - `LibreOffice` —— `.doc` / `.ppt` 格式转换
+- `antiword` —— `.doc` 纯文本兜底提取（可选）
 
 ## 五、内容清单
 
 本包共 {len(files)} 个文件，清单见同名 `.manifest.json`。
 
+> 包内文件路径一律使用 ASCII；中文标题只出现在文件正文首行
+> （macOS 自带 unzip 不支持 UTF-8 标志位的非 ASCII 条目名）。
+
 """
-    out_zip.writestr(README_DIST, text)
+    _zip_write(out_zip, README_DIST, text.encode("utf-8"))
 
 
 def build(outdir: Path, include_dev: bool, strip_pii: bool,
@@ -692,7 +777,7 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
             if suffix in (".py", ".md", ".txt", ".json"):
                 apply_names = suffix in (".py", ".md")
                 data = sanitize_text(data, case_name_rules, apply_names)
-            zf.writestr(rel, data)
+            _zip_write(zf, rel, data)
             manifest["files"].append({
                 "path": rel,
                 "size": len(data),
@@ -716,7 +801,7 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
                 if not roster_rel:
                     continue
                 rb = roster_text.encode("utf-8")
-                zf.writestr(roster_rel, rb)
+                _zip_write(zf, roster_rel, rb)
                 manifest["files"].append({
                     "path": roster_rel,
                     "size": len(rb),
@@ -724,24 +809,15 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
                 })
 
         # 依赖声明写入 manifest（供内网 Agent 编排与离线镜像核对）
-        req_txt = (PKG_ROOT / "requirements.txt").read_text(encoding="utf-8")
-        deps: Dict[str, str] = {}
-        for line in req_txt.splitlines():
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            for sep in (">=", "<=", "==", ">", "<", "~="):
-                if sep in line:
-                    name, ver = line.split(sep, 1)
-                    deps[name.strip()] = f"{sep}{ver.strip()}"
-                    break
-            else:
-                deps[line] = ""
+        # 【Issue #84 改进 5】区分必装 / 可选两组
+        deps = _parse_requirements(PKG_ROOT / "requirements.txt")
+        opt_deps = _parse_requirements(PKG_ROOT / "requirements-optional.txt")
         manifest["dependencies"] = deps
+        manifest["optional_dependencies"] = opt_deps
         manifest["external_binaries"] = ["tesseract (+chi_sim)", "LibreOffice"]
 
         write_dist_readme(zf, version, [f["path"] for f in manifest["files"]],
-                          deps, strip_pii)
+                          deps, opt_deps, strip_pii)
 
     # SHA256
     digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()

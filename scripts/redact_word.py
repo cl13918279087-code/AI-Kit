@@ -208,6 +208,12 @@ def _extract_full_text(root) -> tuple:
     提取 XML 树中所有 w:t 文本（文档顺序，跨 run 拼接）。
     返回 (拼接文本, w:t 节点列表, 每个节点的字符区间列表)。
     区间与节点一一对应，供 LLM offset 精确替换使用。
+
+    【Issue #83 修复】ranges 与 nodes 必须**严格一一对应**：
+    段落分隔符 "\\n" 只计入 full_text 的 offset（保证全文偏移正确），
+    但**不得**为它单独占一个 ranges 槽位——否则 ranges 与 nodes 整体错位
+    一位，跨段 span 会被写进错误段落（实测：身份证号被写入"张三"的 span
+    打断成 XXX + 15 位明文残留）。
     """
     # 按段落（</w:p>）分组 w:t 节点，并在段落末尾加换行符
     paras_nodes = []
@@ -227,16 +233,88 @@ def _extract_full_text(root) -> tuple:
             ranges.append((offset, offset + len(t)))
             offset += len(t)
         if pi < len(paras_nodes) - 1:
+            # 分隔符只进文本，不进 ranges（保持 ranges 与 nodes 对齐）
             parts.append("\n")
-            ranges.append((offset, offset + 1))
             offset += 1
+    assert len(nodes) == len(ranges)
     return "".join(parts), nodes, ranges
 
 
-def _manifest_to_spans(full_text: str, manifest, node_texts: list = None) -> list:
+def _build_llm_offset_map(full_text: str, llm_input: str) -> list:
     """
-    将检测清单转换为 (start, end, text, replacement) 区间列表。
+    建立 llm_input 字符偏移 → full_text 字符偏移的逐字符映射。
+
+    【Issue #83 修复】LLM 层收到的文本是**预筛后的子集** llm_input
+    （仅含疑似人名的段落），而回写用的是 full_text 坐标系。
+    两者不是同一坐标系，直接套用 LLM 返回的 start/end 必然漂移
+    （把实体写进错误位置，打断同段的其它实体）。
+    llm_input 由 full_text 的若干**整行按原顺序**拼接而成，
+    因此可逐行在 full_text 中顺序定位，建立精确映射。
+
+    返回长度 len(llm_input) 的列表：元素为该字符在 full_text 中的绝对偏移；
+    无法定位处为 -1。
+    """
+    if not llm_input:
+        return []
+    # full_text 按行拆，记录每行在全文中的起始偏移
+    full_lines = full_text.split("\n")
+    full_line_starts = []
+    off = 0
+    for ln in full_lines:
+        full_line_starts.append(off)
+        off += len(ln) + 1  # +1 为换行符
+
+    # llm_input 的行 → full_text 中的行（按顺序贪心匹配）
+    llm_lines = llm_input.split("\n")
+    mapping = [-1] * len(llm_input)
+    cursor = 0  # full_lines 游标
+    llm_off = 0
+    for lline in llm_lines:
+        # 在 full_lines 中自 cursor 起顺序查找该行
+        hit = -1
+        for i in range(cursor, len(full_lines)):
+            if full_lines[i] == lline:
+                hit = i
+                break
+        if hit < 0:
+            # 容错：整行匹配失败则退化为子串查找
+            for i in range(cursor, len(full_lines)):
+                if lline and lline in full_lines[i]:
+                    hit = i
+                    break
+        if hit < 0:
+            llm_off += len(lline) + 1
+            continue
+        base = full_line_starts[hit]
+        # 逐字符映射（子串兜底时按出现位置对齐）
+        sub_off = full_lines[hit].find(lline) if lline else 0
+        if sub_off < 0:
+            sub_off = 0
+        for k in range(len(lline)):
+            if llm_off + k < len(mapping):
+                mapping[llm_off + k] = base + sub_off + k
+        # 行分隔符 "\n" 同样映射（指向 full_text 中该行的换行位置）
+        sep_pos = llm_off + len(lline)
+        if sep_pos < len(mapping):
+            nl_pos = base + len(full_lines[hit])
+            if nl_pos < len(full_text) and full_text[nl_pos] == "\n":
+                mapping[sep_pos] = nl_pos
+            else:
+                mapping[sep_pos] = -1
+        llm_off += len(lline) + 1
+        cursor = hit + 1
+    return mapping
+
+
+def _manifest_to_spans(full_text: str, manifest, node_texts: list = None,
+                       offset_map: list = None) -> list:
+    """
+    将检测清单转换为 (start, end, text, replacement, source) 区间列表。
     使用字符偏移在 full_text 中定位，区间与 _extract_full_text 的 ranges 完全对应。
+
+    offset_map: llm_input → full_text 的偏移映射（见 _build_llm_offset_map）。
+    传入时，manifest 中的 start/end 会先经该映射转换到 full_text 坐标系，
+    避免"预筛文本偏移"与"全文偏移"混用造成的位置漂移。
     """
     spans = []
     search_from = 0
@@ -247,13 +325,29 @@ def _manifest_to_spans(full_text: str, manifest, node_texts: list = None) -> lis
             continue  # 跳过单字（避免误匹配"时/我/行"）
         if skip_texts and text in skip_texts:
             continue  # Agent 标记跳过，不遮盖
-        # Issue #22 修复：优先使用 LLM 返回的精确字符偏移（start/end）
+        source = getattr(ent, "source", "") or ""
+        # Issue #22 修复：优先使用检测方返回的精确字符偏移（start/end）
         pos = getattr(ent, "start", None)
         end = getattr(ent, "end", None)
+        if pos is not None and end is not None and 0 <= pos < end:
+            # 偏移基准转换：预筛文本坐标系 → 全文坐标系
+            if offset_map:
+                if end > len(offset_map):
+                    pos = end = None
+                else:
+                    new_pos = offset_map[pos]
+                    new_end = offset_map[end - 1] + 1 if end - 1 < len(offset_map) else -1
+                    if new_pos < 0 or new_end <= new_pos:
+                        pos = end = None
+                    else:
+                        pos, end = new_pos, new_end
+            if pos is not None and end is not None and 0 <= pos < end <= len(full_text):
+                # 校验：偏移处必须确实是该实体文本，否则视为漂移，回退文本搜索
+                if full_text[pos:end] != text:
+                    pos = end = None
         if pos is not None and end is not None and 0 <= pos < end <= len(full_text):
             # 偏移在文本范围内，直接使用（位置级精确对齐）
-            match_len = end - pos
-            spans.append((pos, end, text, ent.replacement or "XXX"))
+            spans.append((pos, end, text, ent.replacement or "XXX", source))
             search_from = end
         else:
             # 回退：文本搜索（兼容无偏移的旧 manifest）
@@ -269,7 +363,7 @@ def _manifest_to_spans(full_text: str, manifest, node_texts: list = None) -> lis
             if pos < 0:
                 continue
             search_from = pos + match_len
-            spans.append((pos, pos + match_len, text, ent.replacement or "XXX"))
+            spans.append((pos, pos + match_len, text, ent.replacement or "XXX", source))
 
     # 排序并合并重叠区间
     spans.sort(key=lambda x: (x[0], -x[1]))
@@ -278,7 +372,7 @@ def _manifest_to_spans(full_text: str, manifest, node_texts: list = None) -> lis
         if merged and sp[0] < merged[-1][1]:
             last = merged[-1]
             if sp[1] > last[1]:
-                merged[-1] = (last[0], sp[1], last[2], last[3])
+                merged[-1] = (last[0], sp[1], last[2], last[3], last[4])
         else:
             merged.append(sp)
     return merged
@@ -288,34 +382,78 @@ def _apply_spans_to_nodes(nodes, ranges, spans) -> int:
     """
     按 offset 区间把替换写入对应 w:t 节点（支持实体跨多个 run 拆分）。
     使用 bisect 精确定位每个子区间属于哪个节点，从右往左应用。
-    spans 格式: (start, end, text, replacement)
+    spans 格式: (start, end, text, replacement[, source])
+
+    【Issue #83 修复】
+      1. spans 现为 5 元组（末尾带 source），解包需兼容 4/5 元组。
+      2. 节点定位改用**节点起始偏移**二分（原实现用 node_ends 二分，
+         在存在空节点（len=0）时会定位到错误节点）。
+      3. 跨节点 span（实体被 Word 拆进多个 run）不再整体跳过：
+         替换串写入首个受影响节点，其余节点删除被覆盖的字符。
+         原实现"跨节点即跳过"，会让跨 run 的身份证/邮箱彻底漏脱。
     """
     import bisect
     replaced = 0
-    # node_ends[i] = ranges[i][1]，用于 bisect 找 span 所在节点
-    node_ends = [r[1] for r in ranges]
+    if not nodes or not ranges:
+        return 0
+    # node_starts[i] = ranges[i][0]，用于二分定位 span 所属节点
+    node_starts = [r[0] for r in ranges]
 
-    for start, end, _orig, repl in reversed(spans):
+    for sp in reversed(spans):
+        start, end = sp[0], sp[1]
+        repl = sp[3]
         if start >= end:
             continue
-        # 找第一个 node_end > start（bisect_left on ends）
-        idx = bisect.bisect_left(node_ends, start + 1)
-        # 验证 span 在该节点内 [n_start, n_end)
-        if idx >= len(nodes):
-            idx = len(nodes) - 1
+        # 找最后一个 node_start <= start 的节点
+        idx = bisect.bisect_right(node_starts, start) - 1
+        if idx < 0:
+            idx = 0
+        # 该节点是否覆盖 span 起点（空节点会跳过）
         n_start, n_end = ranges[idx]
-        if not (n_start <= start < n_end and n_start < end <= n_end):
-            # span 跨节点或越界，跳过（regex 兜底仍会处理）
-            continue
-        node_text = nodes[idx].text or ""
-        local_s = start - n_start
-        local_e = end - n_start
-        local_s = max(0, min(local_s, len(node_text)))
-        local_e = max(0, min(local_e, len(node_text)))
-        if local_s >= local_e:
-            continue
-        nodes[idx].text = node_text[:local_s] + repl + node_text[local_e:]
-        replaced += 1
+        if not (n_start <= start < n_end):
+            # 起点落在空节点上：向前找最近的非空覆盖节点
+            j = idx
+            found = False
+            while j >= 0:
+                ns, ne = ranges[j]
+                if ns <= start < ne:
+                    idx, found = j, True
+                    break
+                j -= 1
+            if not found:
+                continue
+
+        # 收集 span 覆盖到的所有节点
+        affected = [idx]
+        k = idx + 1
+        while k < len(ranges) and ranges[k][0] < end:
+            affected.append(k)
+            k += 1
+
+        if len(affected) == 1:
+            n_start, n_end = ranges[idx]
+            node_text = nodes[idx].text or ""
+            local_s = max(0, min(start - n_start, len(node_text)))
+            local_e = max(0, min(end - n_start, len(node_text)))
+            if local_s >= local_e:
+                continue
+            nodes[idx].text = node_text[:local_s] + repl + node_text[local_e:]
+            replaced += 1
+        else:
+            # 跨节点：替换串写入首个节点，其余节点删除被覆盖部分
+            first = affected[0]
+            n_start = ranges[first][0]
+            node_text = nodes[first].text or ""
+            local_s = max(0, min(start - n_start, len(node_text)))
+            nodes[first].text = node_text[:local_s] + repl
+            for j in affected[1:]:
+                ns, ne = ranges[j]
+                nt = nodes[j].text or ""
+                ls = max(0, min(start - ns, len(nt))) if j == affected[1] else 0
+                le = max(0, min(end - ns, len(nt)))
+                if ls < le:
+                    nodes[j].text = nt[:ls] + nt[le:]
+            replaced += 1
 
     return replaced
 
@@ -383,6 +521,10 @@ def _process_word_xml_with_llm(path: Path, detector=None, label: str = "") -> di
                                 break
             # 去重
             llm_input = "\n".join(dict.fromkeys(role_word_lines))[:15000]  # 最多15K字符
+            # 【Issue #83 修复】建立 llm_input → full_text 的偏移映射，
+            # 否则 LLM/检测器返回的 start/end（预筛文本坐标系）直接套用到
+            # full_text（全文坐标系）会漂移，实体被写进错误位置。
+            offset_map = _build_llm_offset_map(full_text, llm_input)
             if llm_input.strip():
                 result_holder = [None, None]
                 def _llm_call():
@@ -400,9 +542,19 @@ def _process_word_xml_with_llm(path: Path, detector=None, label: str = "") -> di
                     _llm_logger.warning("[%s] LLM 检测失败: %s", label or path.name, result_holder[1])
                 elif result_holder[0]:
                     manifest = result_holder[0]
-                    spans = _manifest_to_spans(full_text, manifest)
-                    if spans:
-                        _llm_logger.info("[%s] LLM 识别到 %d 个实体", label or path.name, len(spans))
+                    spans = _manifest_to_spans(full_text, manifest, offset_map=offset_map)
+                    # 【Issue #83 修复】offset 精确回写层**只承载 LLM 实体**。
+                    # 检测器 manifest 中的 role_word / regex 层实体属于
+                    # "粗粒度提示"：role_word 用 2-4 字滑窗抓中文，
+                    # 会把"汇报进展"一类业务短语当人名（实测 #21 用例
+                    # 「需求组张经理汇报进展」被误脱为「需求组XXXXXX」），
+                    # 且先于 regex 兜底写入会破坏段落结构，
+                    # 使 common_rules 更精细的 #52 称谓口径失效。
+                    # 这些实体一律交给段落级 regex 兜底处理。
+                    llm_spans = [sp for sp in spans if len(sp) > 4 and sp[4] == "llm"]
+                    if llm_spans:
+                        _llm_logger.info("[%s] LLM 识别到 %d 个实体", label or path.name, len(llm_spans))
+                    spans = llm_spans
         except Exception as e:
             _llm_logger.exception("[%s] LLM 检测异常，继续 regex 脱敏: %s", label or path.name, e)
 
@@ -417,7 +569,16 @@ def _process_word_xml_with_llm(path: Path, detector=None, label: str = "") -> di
                 llm_modified_nodes.add(node)
         if n_replaced:
             changed = True
-            counts["LLM实体"] = counts.get("LLM实体", 0) + n_replaced
+            # 【Issue #83 修复】计数口径：区分实体来源。
+            # 纯规则模式（LLM 不可用）下由角色词/正则层产生的实体，
+            # 原先被计入"LLM实体"，统计与实际能力相反（实测误报 1 处）。
+            # 现按 source 归类：llm → LLM实体，其余 → 规则实体。
+            n_llm = sum(1 for sp in spans if len(sp) > 4 and sp[4] == "llm")
+            n_rule = n_replaced - n_llm
+            if n_llm > 0:
+                counts["LLM实体"] = counts.get("LLM实体", 0) + n_llm
+            if n_rule > 0:
+                counts["规则实体"] = counts.get("规则实体", 0) + n_rule
 
     # ③ regex 兜底（R-A：段落级处理，含 LLM 已处理节点）
     # v1.3.0 修复（Issue #3 漏1/漏3/漏5）：Word 常把一句话拆进多个 run，
