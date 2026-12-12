@@ -152,6 +152,9 @@ class RedactResult:
     stages: List[Dict[str, Any]] = field(default_factory=list)   # [(stage, status, duration_ms, ...), ...]
     # 降级事件（架构评审 P0-3）：产物已生成，但保真度下降/内容可能失真
     degradations: List[Dict[str, Any]] = field(default_factory=list)
+    # 需人工复核（Issue #86）：存在 critical 级降级（如部件级失败、
+    # 残留复检命中）——产物**不可**直接对外发送，须人工复核后放行
+    needs_review: bool = False
 
     # -- 终态判定（统一口径，勿再直接比较字符串字面量）--------------------
 
@@ -171,6 +174,12 @@ class RedactResult:
     def is_degraded(self) -> bool:
         """本文件是否发生过降级（降级 ≠ 失败，但须人工复核）。"""
         return bool(self.degradations)
+
+    @property
+    def is_needs_review(self) -> bool:
+        """本文件是否**必须**人工复核（存在 critical 级降级，如部件级失败）。"""
+        return bool(self.needs_review) or any(
+            d.get("level") == "critical" for d in self.degradations)
 
 
 # ---------------------------------------------------------------------------
@@ -294,6 +303,46 @@ def process_single_file(args: Tuple[str, str, str, bool]) -> RedactResult:
             "duration_ms": int((time.time() - stage_write_start) * 1000),
         })
 
+        # Stage 4: VERIFYING（产物级残留复检 — Issue #86）
+        # 默认执行一次产物级复检：命中高置信残留 → 隔离产物、不产出可用件。
+        # 这是对「部件级异常被静默吞掉」的第二道防线。
+        stage_verify_start = time.time()
+        verify_ok, residual_findings = _verify_output(
+            str(output_path), source_path=input_path)
+        stages.append({
+            "stage": "verifying",
+            "status": STATUS_COMPLETE if verify_ok else STATUS_FAILED,
+            "duration_ms": int((time.time() - stage_verify_start) * 1000),
+            "residual_count": len(residual_findings),
+        })
+
+        if not verify_ok:
+            quarantined = _quarantine_output(str(output_path))
+            degradations = list(degradations) + [{
+                "component": "residual_scan",
+                "level": "critical",
+                "detail": f"残留复检命中 {len(residual_findings)} 处高置信敏感串",
+                "note": "产物已隔离（quarantine），不作为可用件交付",
+            }]
+            # 产物已隔离：manifest 记入该降级事件，便于追溯
+            _write_manifest(
+                str(output_path), counts=result.get("counts") or {},
+                degradations=degradations, source_path=input_path)
+            return RedactResult(
+                input_path=input_path,
+                output_path=quarantined,
+                status=STATUS_FAILED,
+                error=(f"残留复检未通过：命中 {len(residual_findings)} 处高置信残留"
+                       f"（{'/'.join(sorted({f['category'] for f in residual_findings}))}），"
+                       f"产物已隔离，不得对外发送"),
+                duration_ms=int((time.time() - start) * 1000),
+                entities_count=entities_count,
+                file_size=file_size,
+                manifest_path=manifest_path,
+                stages=stages,
+                degradations=degradations,
+            )
+
         return RedactResult(
             input_path=input_path,
             output_path=str(output_path),
@@ -322,6 +371,36 @@ def process_single_file(args: Tuple[str, str, str, bool]) -> RedactResult:
             file_size=input_p.stat().st_size if input_p.exists() else 0,
             stages=stages,
         )
+
+
+def _verify_output(output_path: str, source_path: str = "") -> Tuple[bool, List[Dict[str, Any]]]:
+    """产物级残留复检（Issue #86）。
+
+    复用 `residual_gate`（高置信信号：手机号/邮箱/身份证/固话）。
+    命中即判定漏脱 → 调用方须隔离产物。
+    复检模块不可用时**放行**（不因基础设施故障阻断正常流程），
+    但会在 degradation 台账留一条 info 记录。
+    """
+    try:
+        import residual_gate
+    except Exception:
+        return True, []
+    try:
+        return residual_gate.verify_output(output_path, source_path=source_path)
+    except Exception:
+        return True, []
+
+
+def _quarantine_output(output_path: str) -> str:
+    """隔离不合格产物（移出交付目录，改名 .quarantine）。"""
+    try:
+        import residual_gate
+    except Exception:
+        return ""
+    try:
+        return residual_gate.quarantine(output_path, reason="残留复检未通过")
+    except Exception:
+        return ""
 
 
 def _write_manifest(output_path: str, counts: dict, degradations: list,

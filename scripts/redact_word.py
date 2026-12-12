@@ -38,6 +38,7 @@ from common_rules import apply_redactions_xml_aware
 from entity_detector import build_llm_detector
 from workdir import work_dir
 import degradation
+import run_context
 
 _llm_logger = _logging.getLogger("redact_word.llm")
 
@@ -89,7 +90,10 @@ def redact_docx(input_path: str, output_path: str, detector=None) -> dict:
     """
     tmp_dir = Path(tempfile.mkdtemp(prefix="redact_docx_"))
     counts = {}
-    _MANUAL_CHECK_ITEMS.clear()  # R7：每次处理重置人工检查清单
+    # R7：每次处理重置人工检查清单
+    # 【Issue #86】改用会话级上下文（线程/任务级隔离），
+    # 杜绝批量/并发下"A 文件异常被记到 B 文件名下"的串味。
+    run_context.reset(run_id=Path(input_path).name)
 
     try:
         # ① 解压
@@ -107,15 +111,29 @@ def redact_docx(input_path: str, output_path: str, detector=None) -> dict:
         _process_table_columns(doc_xml, counts)
 
         # ③ 处理页眉页脚（*.xml）
+        # 【Issue #86】每个部件独立包裹：某部件异常不再中断整篇处理，
+        # 但必须登记为 critical 降级（该部件未脱敏，须人工复核），
+        # 并最终反映到退出码——杜绝"仅 print 警告却输出成功件"。
         for xml_file in sorted((tmp_dir / "word").glob("header*.xml")):
-            _process_word_xml_with_llm(xml_file, detector, f"页眉 {xml_file.name}")
+            _safe_process_part(
+                f"页眉 {xml_file.name}",
+                lambda p=xml_file: _process_word_xml_with_llm(p, detector,
+                                                            f"页眉 {p.name}"),
+            )
         for xml_file in sorted((tmp_dir / "word").glob("footer*.xml")):
-            _process_word_xml_with_llm(xml_file, detector, f"页脚 {xml_file.name}")
+            _safe_process_part(
+                f"页脚 {xml_file.name}",
+                lambda p=xml_file: _process_word_xml_with_llm(p, detector,
+                                                            f"页脚 {p.name}"),
+            )
 
         # ④ 处理批注
         comments_xml = tmp_dir / "word" / "comments.xml"
         if comments_xml.exists():
-            _process_word_xml_with_llm(comments_xml, detector, "批注")
+            _safe_process_part(
+                "批注",
+                lambda: _process_word_xml_with_llm(comments_xml, detector, "批注"),
+            )
 
         # ⑤ 处理文本框（wps:txbx / wpg:txbx）
         # 注意：document.xml 已由 step ② 处理，跳过避免双重处理破坏 XML 结构
@@ -694,7 +712,9 @@ def _process_txbx_xml(path: Path, counts: dict) -> None:
             print(f"  [更新] 文本框 {path.name}")
             counts["文本框"] = counts.get("文本框", 0) + 1
     except Exception as e:
-        print(f"  [警告] 处理 {path.name} 出错: {e}", file=sys.stderr)
+        # 【Issue #86】部件级失败：文本框内容保持原样（可能仍含明文），
+        # 必须登记为 critical 降级 → manifest.degradations + 退出码非 0。
+        _mark_part_failure(f"文本框 {path.name}", e)
 
 
 def _process_xml_file(path: Path, label: str = "") -> None:
@@ -715,17 +735,30 @@ def _process_xml_file(path: Path, label: str = "") -> None:
             path.write_text(redacted, "utf-8")
             print(f"  [更新] {label or path.name}")
     except Exception as e:
-        print(f"  [警告] 处理 {label} 出错: {e}", file=sys.stderr)
+        # 【Issue #86】部件级失败：docProps（作者/Company/自定义属性）
+        # 或通用 XML 部件保持原样 —— 可能仍含明文敏感值，
+        # 必须登记为 critical 降级（不再仅 print 警告）。
+        _mark_part_failure(f"{label or path.name}", e)
 
 
 # R7（2026-09-06）：静默失败治理 —— 所有无法自动处理/处理失败的媒体项
 # 显式收集到人工检查清单，处理结束时统一汇报，绝不默默放过。
-_MANUAL_CHECK_ITEMS: list = []
+#
+# 【Issue #86】原为模块级可变全局 `_MANUAL_CHECK_ITEMS`，跨调用共享 →
+# 批量/并发场景下出现"A 文件的异常被记到 B 文件名下"的串味。
+# 现改为**会话级状态**（run_context.RunContext，线程/任务级隔离），
+# 每次处理开始 reset()，处理结束随结果 snapshot() 回传。
+_MANUAL_CHECK_ITEMS: list = []   # 兼容旧引用（仅作只读镜像，不再是唯一来源）
+
+
+def _manual_check_items() -> list:
+    """当前运行的工检查项列表（会话级隔离）。"""
+    return run_context.current().manual_check
 
 
 def _mark_manual_check(item: str, reason: str) -> None:
     """记录一项需人工检查的媒体/处理异常。"""
-    _MANUAL_CHECK_ITEMS.append((item, reason))
+    run_context.current().add_manual_check(str(item), str(reason))
     # 【审计链 P0-3】人工检查项同步登记为降级事件，
     # 使其进入 manifest / 批量报告 / 退出码三处审计链。
     degradation.record(
@@ -733,6 +766,41 @@ def _mark_manual_check(item: str, reason: str) -> None:
         detail=str(item)[:80], note=str(reason)[:200],
     )
     print(f"  [人工检查] {item}: {reason}", file=sys.stderr)
+
+
+def _mark_part_failure(part: str, error: str) -> None:
+    """登记**部件级失败**（Issue #86）。
+    部件（页眉/页脚/批注/docProps/文本框等）处理异常时，该部件内容
+    **保持原样**——即可能仍含明文敏感值。历史实现仅 `print("[警告] ...")`
+    到 stderr，流程继续、产物照样写出、退出码 0，清单无降级项，
+    使用者据此判定"已脱敏"并对外发送——这是典型的静默漏脱敏。
+
+    现统一登记为 critical 级降级事件 → 进入 manifest.degradations、
+    批量报告「降级产物清单」，并使退出码非 0（须人工复核）。
+    """
+    ctx = run_context.current()
+    ctx.add_part_failure(part, error)
+    degradation.record(
+        "part_failure", degradation.LEVEL_CRITICAL,
+        detail=str(part)[:80],
+        note=f"部件处理失败，该部件内容未脱敏，须人工复核: {str(error)[:150]}",
+    )
+    print(f"  [部件失败] {part}: {error}", file=sys.stderr)
+
+
+def _safe_process_part(part: str, fn) -> None:
+    """执行单个部件的脱敏，异常时登记部件级失败（不中断整篇处理）。
+
+    【Issue #86】历史实现里部件级异常要么 `print` 警告后静默跳过
+    （页眉/批注/docProps/文本框），要么直接抛出中断整篇——
+    前者是静默漏脱敏，后者虽安全但无法定位是哪一部件出错。
+    现统一：捕获异常 → 登记 critical 降级 → 继续处理其它部件，
+    退出码与 manifest 如实反映"该部件未脱敏"。
+    """
+    try:
+        fn()
+    except Exception as e:
+        _mark_part_failure(part, e)
 
 
 def _header_footer_image_names(tmp_dir: Path) -> set:
@@ -1965,10 +2033,19 @@ def redact_word(input_path: str, output_path: str = None,
             print(f"         - {label}: {n} 处")
 
     # R7（2026-09-06）：人工检查项显式汇报，杜绝静默失败
-    if _MANUAL_CHECK_ITEMS:
-        print(f"\n[人工检查] 共 {len(_MANUAL_CHECK_ITEMS)} 项需人工确认（自动处理失败/不支持）：")
-        for item, reason in _MANUAL_CHECK_ITEMS:
+    # 【Issue #86】取会话级上下文（非模块级全局），避免跨文件串味
+    items = _manual_check_items()
+    if items:
+        print(f"\n[人工检查] 共 {len(items)} 项需人工确认（自动处理失败/不支持）：")
+        for item, reason in items:
             print(f"         ! {item}: {reason}")
+    # 【Issue #86】部件级失败显式汇报：这些部件内容**未脱敏**
+    part_failures = run_context.current().part_failures
+    if part_failures:
+        print(f"\n[部件失败] 共 {len(part_failures)} 个部件处理失败"
+              f"（内容未脱敏，须人工复核）：", file=sys.stderr)
+        for pf in part_failures:
+            print(f"         ! {pf.get('part')}: {pf.get('error')}", file=sys.stderr)
     return counts
 
 
@@ -1984,6 +2061,18 @@ def main():
     parser.add_argument("--manifest-override", dest="manifest_override")
     args = parser.parse_args()
     redact_word(args.input_file, args.output_file, manifest_override=args.manifest_override)
+
+    # 【Issue #86】部件级失败 → 退出码非 0（2 = 需人工复核）。
+    # 历史实现部件异常仅 print 警告、退出码 0，调用方据此判定"已脱敏"。
+    try:
+        import degradation
+        events = degradation.get_degradations()
+    except Exception:
+        events = []
+    if any(e.get("level") == degradation.LEVEL_CRITICAL for e in events):
+        print("[⚠️ 部件失败] 存在未脱敏部件，退出码 2（须人工复核）",
+              file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":
