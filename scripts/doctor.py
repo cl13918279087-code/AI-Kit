@@ -58,26 +58,39 @@ _EXIT_BY_SEVERITY = {STATUS_OK: 0, STATUS_INFO: 0, STATUS_WARN: 2, STATUS_FAIL: 
 MIN_PYTHON = (3, 9)
 
 # --- 必装 Python 依赖：缺失则对应能力完全不可用 ---
+# 口径与 requirements.txt 严格一致（以 AST 顶层 import 为准）。
 REQUIRED_PACKAGES = [
     ("lxml", "Word/Excel/PPT XML 操作（全部格式共用）"),
     ("requests", "LLM 客户端（llm_client.py 顶层 import）"),
     ("tqdm", "批量处理进度条（pipeline.py 顶层 import）"),
+    ("PIL", "图片处理（redact_ppt.py 顶层 import）"),
+    ("olefile", ".doc/.xls/.ppt 二进制格式检测（doc_ole_text.py 顶层 import）"),
 ]
 
 # --- 可选 Python 依赖：缺失则对应能力降级或不可用，但不影响其他格式 ---
+# 口径与 requirements-optional.txt 严格一致。
+# 第四列为「缺失影响」，第五列为「是否阻断投产」，均直接输出给部署方。
 OPTIONAL_PACKAGES = [
-    ("docx", "python-docx", ".doc 降级链 antiword 重建"),
-    ("openpyxl", "openpyxl", ".xlsx 读写"),
-    ("xlrd", "xlrd", ".xls 读取"),
-    ("xlwt", "xlwt", ".xls 写入"),
-    ("pptx", "python-pptx", "PPT 辅助解析"),
-    ("PIL", "Pillow", "图片处理"),
-    ("fitz", "pymupdf", "PDF 文本提取与页面渲染"),
-    ("pytesseract", "pytesseract", "扫描件 OCR"),
-    ("numpy", "numpy", "图像数组运算"),
-    ("cv2", "opencv-python", "银行 Logo 启发式检测"),
-    ("olefile", "olefile", ".doc/.xls/.ppt 二进制格式检测"),
-    ("jieba", "jieba", "分词（缺失时挖掘脚本降级为滑窗统计）"),
+    ("docx", "python-docx", ".doc 降级链 antiword 重建",
+     ".doc 降级重建不可用（.docx 主流程不受影响）", "否"),
+    ("openpyxl", "openpyxl", ".xlsx 读写",
+     ".xlsx 读写不可用", "否（仅影响 Excel）"),
+    ("xlrd", "xlrd", ".xls 读取",
+     ".xls 读取不可用", "否（仅影响 Excel）"),
+    ("xlwt", "xlwt", ".xls 写入",
+     ".xls 写入不可用", "否（仅影响 Excel）"),
+    ("pptx", "python-pptx", "PPT 辅助解析",
+     "PPT 辅助解析不可用（主流程以 lxml 为主）", "否（仅影响 PPT）"),
+    ("fitz", "pymupdf", "PDF 文本提取与页面渲染",
+     "文本型 PDF 提取与页面渲染不可用，扫描版 PDF 无兜底", "否（仅影响 PDF）"),
+    ("pytesseract", "pytesseract", "扫描件 OCR",
+     "扫描件 OCR 不可用（另需 tesseract 二进制）", "否（仅影响扫描件）"),
+    ("numpy", "numpy", "图像数组运算",
+     "图像数组运算不可用", "否（仅影响图片）"),
+    ("cv2", "opencv-python", "银行 Logo 启发式检测",
+     "Logo 启发式检测降级（确定性遮盖仍生效）", "否（仅影响图片）"),
+    ("jieba", "jieba", "分词（缺失时挖掘脚本降级为滑窗统计）",
+     "边界/保护词挖掘降级为滑窗统计", "否（仅影响挖掘脚本）"),
 ]
 
 # --- 外部二进制：不在 Python 包体系内，须由内网运维单独安装 ---
@@ -157,6 +170,12 @@ def check_python(rep: Report) -> None:
 # ---------------------------------------------------------------------------
 
 def check_packages(rep: Report) -> None:
+    """Python 依赖体检。
+
+    【Issue #84 改进 5】输出「缺失影响 + 是否阻断投产」：
+      · 必装项缺失 → FAIL，提示"禁止投产"
+      · 可选项缺失 → WARN，明确给出缺失影响与"是否阻断投产=否"
+    """
     for mod, desc in REQUIRED_PACKAGES:
         try:
             m = importlib.import_module(mod)
@@ -165,16 +184,21 @@ def check_packages(rep: Report) -> None:
         except Exception as exc:
             rep.add("B. Python 依赖", mod, STATUS_FAIL,
                     f"未安装（{type(exc).__name__}）",
-                    f"必装项：pip install {mod} —— {desc}")
+                    f"必装项：pip install {mod} —— {desc}；**阻断投产**")
 
-    for mod, pkg, desc in OPTIONAL_PACKAGES:
+    for entry in OPTIONAL_PACKAGES:
+        mod, pkg, desc = entry[0], entry[1], entry[2]
+        impact = entry[3] if len(entry) > 3 else desc
+        blocking = entry[4] if len(entry) > 4 else "否"
         try:
             m = importlib.import_module(mod)
             ver = getattr(m, "__version__", "") or _dist_version(mod)
             rep.add("B. Python 依赖", pkg, STATUS_OK, ver or "已安装", desc)
         except Exception:
             rep.add("B. Python 依赖", pkg, STATUS_WARN, "未安装",
-                    f"可选依赖：pip install {pkg} —— 缺失时 {desc} 不可用")
+                    f"可选依赖：pip install {pkg}（或 pip install -r "
+                    f"requirements-optional.txt）—— 缺失影响：{impact}；"
+                    f"是否阻断投产：{blocking}")
 
 
 def _dist_version(mod: str) -> str:
@@ -277,15 +301,91 @@ def check_package_files(rep: Report) -> None:
 
 
 def _check_config_shape(rep: Report, cfg: Dict[str, Any]) -> None:
-    """配置关键项体检（LLM 段合规在 E 段单独处理）。"""
+    """配置关键项体检（LLM 段合规在 E 段单独处理）。
+
+    【Issue #84 改进 3】判定口径修正：
+      · 原实现用 `not cfg.get(k)` 判定"缺失"——分发包按设计把 `bank_names`
+        置为 `[]`（真实名单外置到 `bank_names_file`），于是合规正确的打包
+        结果必然输出"缺失：bank_names"告警，与实际能力相反。
+      · 现改为**键存在即可**判定；对 `*_file` 型配置额外校验
+        目标文件可达且非空——文件缺失才是真问题。
+      · 名单为空但存在外置文件时输出 INFO（非 WARN），不计入告警数。
+    """
     required_keys = ["replacement", "surname_pool", "bank_names"]
-    missing = [k for k in required_keys if not cfg.get(k)]
+    missing = [k for k in required_keys if k not in cfg]
     if missing:
-        rep.add("D. 技能包完整性", "config.json 关键项", STATUS_WARN,
-                f"缺失：{', '.join(missing)}", "相关脱敏规则可能不生效")
+        rep.add("D. 技能包完整性", "config.json 关键项", STATUS_FAIL,
+                f"缺失：{', '.join(missing)}", "配置缺少必需键，相关脱敏规则无法生效")
+        return
+
+    # 内联名单为空时，检查外置名单文件是否可达且非空
+    empty_list_keys = []
+    for k in required_keys:
+        v = cfg.get(k)
+        if isinstance(v, (list, tuple)) and not v:
+            empty_list_keys.append(k)
+
+    # *_file 型外置名单校验
+    file_backed = []
+    for k in list(cfg.keys()):
+        if not str(k).endswith("_file"):
+            continue
+        rel = str(cfg.get(k) or "").strip()
+        if not rel:
+            continue
+        file_backed.append((k, rel))
+
+    unreachable = []
+    for k, rel in file_backed:
+        # 路径解析口径与 common_rules._resolve_data_paths 一致：
+        # 环境变量根 / 包根 / scripts 自身 / 原样
+        candidates = []
+        env_root = os.environ.get("AIKIT_DATA_ROOT", "").strip()
+        if env_root:
+            candidates.append(Path(env_root) / rel)
+        candidates.append(PKG_ROOT / rel)
+        candidates.append(PKG_ROOT / "scripts" / rel)
+        candidates.append(Path(rel))
+        found = None
+        for p in candidates:
+            try:
+                if p.exists():
+                    found = p
+                    break
+            except OSError:
+                continue
+        try:
+            if found is None:
+                unreachable.append(f"{k} → {rel}（文件不存在）")
+            elif found.is_file() and found.stat().st_size == 0:
+                unreachable.append(f"{k} → {rel}（文件为空）")
+        except OSError as exc:
+            unreachable.append(f"{k} → {rel}（{type(exc).__name__}）")
+
+    if unreachable:
+        rep.add("D. 技能包完整性", "config.json 外置名单", STATUS_FAIL,
+                f"不可达：{'; '.join(unreachable)}",
+                "名单文件缺失或为空，对应脱敏规则不会生效")
     else:
         rep.add("D. 技能包完整性", "config.json 关键项", STATUS_OK,
                 "关键项齐备")
+
+    if empty_list_keys:
+        # 内联名单为空的键 k，若存在对应外置键 "<k>_file"（且该文件可达非空），
+        # 则属分发包的正常设计——输出 INFO，不计入告警。
+        backed = {k for k, _ in file_backed}
+        for k in empty_list_keys:
+            ext_key = f"{k}_file"
+            if ext_key in backed and not any(
+                u.startswith(ext_key + " →") for u in unreachable
+            ):
+                rep.add("D. 技能包完整性", f"config.json {k}", STATUS_INFO,
+                        "内联名单为空（已外置到 *_file，属分发包设计）",
+                        "部署方填入名单文件或设置对应环境变量后生效")
+            else:
+                rep.add("D. 技能包完整性", f"config.json {k}", STATUS_WARN,
+                        "名单为空且无外置文件",
+                        "相关脱敏规则不会命中，部署方须补齐名单")
 
     llm = cfg.get("llm") or {}
     if llm.get("enabled"):

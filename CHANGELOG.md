@@ -1,6 +1,52 @@
 # Changelog
 
-## [Unreleased] - 2026-11-08（v1.5.0 内网分发版：PII 治理 + 依赖闭包 + 外置名单贯通）
+## [Unreleased] - 2026-12-12（v1.6.0：批次十三 #83 文档级偏移漂移修复 + #84 装载验证改进项）
+
+> **main 领先 Release 说明**：本节变更已合并入 main（`version: 1.6.0`），
+> 尚未发布为 Release。v1.5.0（2026-11-08）为当前最新 Release。
+> 内网 Agent 按 semver 判"是否最新"时，以本节版本号为准。
+
+### ① 缺陷修复（#83）
+
+- **#83 混合结构 docx 中身份证号仅遮前 3 位，15 位明文残留**（P0，违反 G2 证件号零残留）：
+  - 根因一：`_extract_full_text()` 为段落分隔符 `"\n"` 也占用了一个 `ranges` 槽位，
+    导致 `ranges` 与 `nodes` **错位一位**，跨段 span 被写入错误段落——
+    实测"张三"的 span 写进身份证所在段落，把 `110101199001011234` 打断成
+    `XXX` + 15 位明文，后续正则兜底再无完整串可命中。
+    修复：分隔符只计入 `full_text` 的 offset，不再占 `ranges` 槽位；
+    并加 `len(nodes) == len(ranges)` 不变式断言。
+  - 根因二：LLM/检测器返回的 `start/end` 属**预筛文本坐标系**，
+    而回写用**全文坐标系**，两者不同源直接混用会漂移。
+    修复：新增 `_build_llm_offset_map()` 建立逐字符映射，
+    并校验偏移处文本确为该实体，否则回退文本搜索。
+  - 根因三：`_apply_spans_to_nodes()` 对**跨 run 实体整体跳过**（"跨节点即跳过"），
+    Word 把身份证拆进多个 `w:t` 时彻底漏脱。
+    修复：跨节点 span 改为"替换串写入首节点、其余节点删除被覆盖字符"。
+  - 附带修正：纯规则模式下实体替身被计入"LLM实体"（统计与实际能力相反），
+    现按 `source` 归类为"LLM实体"/"规则实体"；
+    offset 精确回写层**只承载 LLM 实体**，
+    role_word/regex 层粗粒度实体交由段落级 regex 兜底
+    （避免"汇报进展"类业务短语被当人名先写入，破坏 #52 称谓口径）。
+
+### ② 装载验证改进项（#84）
+
+- **改进 1（P1）银行卡能力与文档宣称不符**：采用方案 (b)——
+  在 SKILL.md / README.md / references 明确"标准版不脱敏银行账号"，
+  并移除 `REDACTION_LABELS["BANK_CARD"]` 死条目（该标签永不命中，统计口径失真）。
+- **改进 2（P2）分发包 zip 中文条目未置 UTF-8 标志位**：包内条目名改为 ASCII 路径
+  `install-notes/README.md`（正文首行保留中文标题），
+  写入统一经 `_zip_write()` 显式置 UTF-8 标志位 0x800 并校验条目名为 ASCII。
+  修复 macOS 自带 unzip 报 `write error (disk full?)` / `fchmod: Bad file descriptor`、
+  留下乱码名残缺文件的问题（同类见 Issue #67）。
+- **改进 3（P2）doctor.py 对 `--strip-pii` 产物固定误报**：
+  关键项判定由"值非空"改为"键存在"；`*_file` 型配置额外校验文件可达且非空；
+  内联名单为空但已外置时输出 INFO 而非 WARN。
+- **改进 4（P2）semver 与 main 不同步**：SKILL.md `version` 递增至 `1.6.0`，
+  并在 frontmatter 固化 semver 递增口径（整改批次合并即递增，不等 Release）。
+- **改进 5（P3）可选依赖未分组**：拆分 `requirements-optional.txt`，
+  `requirements.txt` 只保留必装项；doctor 输出"缺失影响 + 是否阻断投产"。
+
+## [1.5.0] - 2026-11-08（v1.5.0 内网分发版：PII 治理 + 依赖闭包 + 外置名单贯通）
 
 ### 背景
 

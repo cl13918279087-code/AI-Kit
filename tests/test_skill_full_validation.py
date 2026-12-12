@@ -879,12 +879,25 @@ def test_l6_05_skill_md_contract():
 
 
 def test_l6_06_requirements_contract():
+    """
+    依赖契约（【Issue #84 改进 5】依赖分组后）：
+      · requirements.txt = 必装（AST 顶层 import 口径）
+      · requirements-optional.txt = 可选（缺失只降级，不阻断投产）
+      · requirements-dev.txt = 开发/测试
+    """
     req = (REPO / "requirements.txt").read_text(encoding="utf-8")
+    opt = (REPO / "requirements-optional.txt").read_text(encoding="utf-8")
     dev = (REPO / "requirements-dev.txt").read_text(encoding="utf-8")
-    for pkg in ("lxml", "requests", "tqdm", "jieba"):
-        assert pkg in req, f"requirements 缺少 {pkg}"
+    # 必装：顶层 import 的硬依赖
+    for pkg in ("lxml", "requests", "tqdm", "Pillow", "olefile"):
+        assert pkg in req, f"requirements 缺少必装项 {pkg}"
+    # 可选：jieba / opencv-python 等降级依赖
+    for pkg in ("jieba", "opencv-python", "pytesseract"):
+        assert pkg in opt, f"requirements-optional 缺少 {pkg}"
+        assert pkg not in req, f"可选依赖 {pkg} 不应混入必装清单"
     assert "pytest" in dev
     assert "pytest" not in req, "测试依赖不应混入运行时依赖"
+    assert "pytest" not in opt, "测试依赖不应混入可选运行时依赖"
 
 
 # ===========================================================================
