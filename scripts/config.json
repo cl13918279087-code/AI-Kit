@@ -11299,6 +11299,8 @@
     "api_key": "",
     "allowed_hosts": [],
     "require_private_network": true,
+    "verify_dns": false,
+    "strict_dns": false,
     "timeout": 120,
     "max_retries": 3,
     "pre_redact_before_llm": true

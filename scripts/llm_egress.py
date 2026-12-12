@@ -127,12 +127,128 @@ def _host_matches(host: str, allowed: List[str]) -> bool:
     return False
 
 
+# ---------------------------------------------------------------------------
+# 解析后复核（Issue #87）
+# ---------------------------------------------------------------------------
+# 【问题】
+#   历史实现只对 base_url 的 **host 字符串** 做白名单/内网判定，
+#   不做 DNS 解析后的复核：内网域名被解析到公网 IP
+#   （DNS rebinding / 记录被改）时守卫照样放行，请求直发公网。
+#
+# 【口径】
+#   1. `resolve_host_ips(host)` 用 getaddrinfo 解析出全部 IP；
+#   2. `verify_resolved_ips(host)` 要求**所有**解析结果均为内网地址，
+#      任一为公网即拒绝；
+#   3. 解析失败（DNS 不可用）→ 按「拒绝」处理（fail-closed），
+#      除非该 host 本身就是字面 IP（无需解析）；
+#   4. 解析结果摘要（IP 列表，不含文档内容）记入 manifest.llm_audit，
+#      便于审计确认"最终出口"。
+
+def resolve_host_ips(host: str) -> List[str]:
+    """解析 host 的全部 IP 地址（失败返回空列表）。"""
+    if not host:
+        return []
+    import socket
+    try:
+        infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+    except Exception:
+        return []
+    ips: List[str] = []
+    for info in infos:
+        try:
+            ip = info[4][0]
+        except Exception:
+            continue
+        if ip and ip not in ips:
+            ips.append(ip)
+    return ips
+
+
+def verify_resolved_ips(host: str) -> Tuple[bool, str, List[str]]:
+    """DNS 解析后复核：所有解析结果均须为内网地址。
+
+    返回 `(是否放行, 原因, 解析出的 IP 列表)`。
+    字面 IP 直接按 `is_private_host` 判定（无需解析）。
+    """
+    if not host:
+        return False, "缺少 host，无法复核解析结果", []
+    h = host.strip().lower().lstrip("[").rstrip("]")
+    # 字面 IP：无需 DNS，直接判定
+    try:
+        ipaddress.ip_address(h)
+        if is_private_host(h):
+            return True, f"字面内网 IP 放行：{h}", [h]
+        return False, f"字面公网 IP 拒绝：{h}", [h]
+    except ValueError:
+        pass
+
+    ips = resolve_host_ips(h)
+    if not ips:
+        # fail-closed：解析失败不得放行
+        return False, f"DNS 解析失败，按拒绝处理：{h}", []
+    public = [ip for ip in ips if not is_private_host(ip)]
+    if public:
+        return False, (
+            f"DNS 解析后复核不通过：{h} → 公网地址 "
+            f"{', '.join(public[:3])}{'...' if len(public) > 3 else ''}"
+        ), ips
+    return True, f"DNS 解析后复核通过：{h} → 全部为内网地址", ips
+
+
+def resolve_and_verify(base_url: str,
+                       allowed_hosts: Optional[List[str]] = None,
+                       require_private_network: bool = True,
+                       strict: bool = False) -> Tuple[bool, str, List[str]]:
+    """**解析后复核**入口（Issue #87）。
+
+    在 `check_egress`（字符串/白名单判定）之上追加一道 DNS 解析复核：
+      · 解析成功且全部 IP 为内网 → 放行；
+      · 解析成功但含公网 IP → **拒绝**（DNS rebinding / 记录被改）；
+      · 解析失败（离线/无 DNS）：
+          · `strict=True` → 拒绝（fail-closed，适合生产内网投产）；
+          · `strict=False` → 放行但标注"未做解析后复核"（离线开发可用）。
+
+    返回 `(是否放行, 原因, 解析出的 IP 列表)`。
+    """
+    host = normalize_host(base_url)
+    if not host:
+        return False, "缺少 host，无法复核解析结果", []
+    # 字面 IP 无需 DNS
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        ok, reason, ips = verify_resolved_ips(host)
+        return ok, reason, ips
+    except ValueError:
+        pass
+
+    ips = resolve_host_ips(host)
+    if not ips:
+        if strict:
+            return False, f"DNS 解析失败，按拒绝处理：{host}", []
+        return True, f"DNS 解析不可用（离线环境），未做解析后复核：{host}", []
+    public = [ip for ip in ips if not is_private_host(ip)]
+    if public:
+        return False, (
+            f"DNS 解析后复核不通过：{host} → 公网地址 "
+            f"{', '.join(public[:3])}{'...' if len(public) > 3 else ''}"
+        ), ips
+    return True, f"DNS 解析后复核通过：{host} → 全部为内网地址", ips
+
+
 def check_egress(base_url: str,
                  allowed_hosts: Optional[List[str]] = None,
-                 require_private_network: bool = True) -> Tuple[bool, str]:
+                 require_private_network: bool = True,
+                 verify_dns: bool = False,
+                 strict_dns: bool = False) -> Tuple[bool, str]:
     """出网端点校验。
 
     返回 (是否放行, 原因)。原因串只含端点与规则名，不含任何文档内容。
+
+    【Issue #87】`verify_dns=True` 时追加 **DNS 解析后复核**：
+    内网域名被解析到公网 IP（DNS rebinding / 记录被改）时拒绝放行。
+    默认关闭是为了不破坏离线环境的既有内网端点放行口径
+    （`llm-gateway.local` 等无 DNS 记录的内网域名），
+    生产内网投产请在 config.llm 中显式开启 `verify_dns` + `strict_dns`。
     """
     if not base_url or not isinstance(base_url, str) or not base_url.strip():
         return False, "未配置 base_url（LLM 出网默认禁止）"
@@ -154,10 +270,20 @@ def check_egress(base_url: str,
 
     # 规则 1：命中显式白名单 → 放行
     if _host_matches(host, allowed):
+        if verify_dns:
+            ok, reason, _ips = resolve_and_verify(
+                base_url, allowed, require_private_network, strict=strict_dns)
+            if not ok:
+                return False, f"白名单端点未通过解析后复核：{reason}"
         return True, f"命中白名单：{host}"
 
     # 规则 2：内网地址放行
     if require_private_network and is_private_host(host):
+        if verify_dns:
+            ok, reason, _ips = resolve_and_verify(
+                base_url, allowed, require_private_network, strict=strict_dns)
+            if not ok:
+                return False, f"内网端点未通过解析后复核：{reason}"
         return True, f"内网地址放行：{host}"
 
     # 规则 3：白名单为空且未要求内网 → 仍不放行（默认拒绝）
@@ -195,6 +321,11 @@ _RUNTIME: dict = {
     "masked_chars": 0,
     "masked_spans": 0,
     "egress_policy": "",
+    # 【Issue #87】出口审计：解析 IP 列表摘要 + 最终出口 host
+    # （只记网络元数据，绝不含文档内容）
+    "egress_host": "",
+    "egress_resolved_ips": [],
+    "egress_redirect_blocked": 0,
 }
 
 
@@ -203,7 +334,10 @@ def record_runtime(enabled: bool = False,
                    pre_redacted: bool = False,
                    masked_chars: int = 0,
                    masked_spans: int = 0,
-                   egress_policy: str = "") -> None:
+                   egress_policy: str = "",
+                   egress_host: str = "",
+                   egress_resolved_ips: Optional[List[str]] = None,
+                   egress_redirect_blocked: int = 0) -> None:
     """记录本次运行的 LLM 状态。"""
     _RUNTIME.update({
         "enabled": bool(enabled),
@@ -212,6 +346,9 @@ def record_runtime(enabled: bool = False,
         "masked_chars": int(masked_chars or 0),
         "masked_spans": int(masked_spans or 0),
         "egress_policy": egress_policy or "",
+        "egress_host": egress_host or "",
+        "egress_resolved_ips": list(egress_resolved_ips or []),
+        "egress_redirect_blocked": int(egress_redirect_blocked or 0),
     })
 
 
