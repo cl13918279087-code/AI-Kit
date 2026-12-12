@@ -1,5 +1,93 @@
 # Changelog
 
+## [Unreleased] - 2026-12-12（v1.6.0：批次十四 #85–#94 架构与安全审计整改）
+
+> **main 领先 Release 说明**：本节变更已合并入 main，尚未发布为 Release。
+> v1.5.0（2026-11-08）为当前最新 Release。
+> 内网 Agent 按 semver 判"是否最新"时，以本节版本号为准。
+
+### ① 清单密级分级（#85）
+
+- 清单输出从「全量原文」改为**三档密级**（`summary` / `masked` / `full`），
+  默认 `masked`：实体原文遮罩 + `sha256[:8]` 指纹，上下文整体指纹化为
+  `[masked#xxxxxxxx]`；落盘权限收口到 `0600`。
+- 三档的差异此前完全不存在——运维在「要不要把清单发给业务方」这个问题上
+  没有任何可选口径，只能二选一：发全文（泄露）或不发（没法排查）。
+
+### ② fail-open 治理（#86）
+
+- 部件级异常不再静默放行：降级写入 `manifest.degradations`，退出码非 0；
+  会话级状态隔离到 `run_context`；产物级残留复检（`residual_gate`）
+  不通过时以退出码 3 隔离产物，避免「带着残留的产物被当成正常产出交付」。
+
+### ③ LLM 出网守卫加固（#87）
+
+- `allow_redirects=False`、`Session(trust_env=False)`（不读环境代理）、
+  DNS 解析后复核全部解析 IP 必须落在内网网段、`strict_dns` 失败即关闭
+  （fail-closed，不再「解析失败就放行」）；manifest 增出口审计字段。
+
+### ④ 公开仓库敏感物治理（#88）
+
+- `config.json` 的 `bank_names` 内联名单外置（`bank_names_file`），
+  `org_name_rules.bank_entities` 移除对应条目；全库 40 个受控文件的中性化。
+- **结构性发现**：`scripts/common_rules.py` 原将**整段银行规则**包在
+  `if bank_names:` 条件块内——清空内联名单会使 11c 通用兜底、11b 分支行、
+  D-12 前缀豁免、D9 前导词剥离、11d 地名**整块失效**
+  （实测 `'宁夏银行' -> '宁夏银行'`，清空前为 `'XX银行'`）。
+  修复：把通用规则拆出无条件执行，仅「配置化专名 pattern」与
+  「分行支名前缀表」受 `bank_names` 驱动。
+- 新增 `scripts/scan_repo_pii.py` 作为 CI 常驻防线（词表由 CI Secret 外部
+  注入、不入库；内置词表以片段拼接运行时构造，扫描器源码不含字面量；
+  命中只报长度不报原文，避免 CI 日志二次泄露），CI 新增 `pii-scan` job。
+- 新建 `SECURITY.md`：敏感物七类判定口径、GitHub Private Reporting 渠道、
+  响应时限分级、历史泄露协调口径。
+
+### ⑤ 临时区与产物生命周期（#90）
+
+- 新增 `scripts/secure_tmp.py`：`mkdtemp_secure()`（0700 + 属主 PID 标记 +
+  进程级注册表）、`install_process_guards()`（atexit + SIGTERM/SIGINT）、
+  `cleanup_stale_temp_dirs()`（**属主已死 → 立即清理 / 属主存活 → 跳过 /
+  无标记且超 TTL(24h) → 清理**）、`secure_file()` / `secure_dir()` /
+  `restrict_umask()`、`shred_file()`、`temp_area_report()`。
+- 8 处 `mkdtemp` 全部改造；7 个 CLI 入口统一装 `umask 077` + 进程兜底 +
+  启动清扫；产出件与清单 chmod `0600`；新增默认关闭的 `--shred-input`。
+- doctor 新增「G. 临时区与生命周期」组（可写性 / 权限 / 加密卷 / 历史残留），
+  加密卷判定为 best-effort：macOS 查 `diskutil info` 的 FileVault 字段，
+  **无法判定时给手工确认提示，绝不误报为已加密**。
+
+### ⑥ 供应链可信度（#91）
+
+- **依赖锁定**：新增**三档 lock**——`requirements.lock.txt`（必装 9 包）、
+  `requirements-optional.lock.txt`（可选 23 包）、`requirements-dev.lock.txt`
+  （开发 5 包），均含全平台 sha256 摘要，格式与 `pip-compile --generate-hashes`
+  兼容，可直接 `pip install --require-hashes -r <lock>`。
+  此前 `requirements.txt` 里「精确锁定版本见 requirements.lock.txt」
+  是**空头支票**——文件根本不存在。
+  分三档而非合一份的原因：三份声明的**安装语义**不同（必装=缺失即崩 /
+  可选=缺失只降级 / 开发=内网不需要），合成一份会迫使内网把 pytest 等
+  开发依赖装进生产环境；三档中共享的包版本由 CI 强制一致。
+- **顺带修复**：`requirements-optional.txt` 的 `xlwt>=1.5,<2` 在 PyPI 上
+  **无任何满足版本**（最高 1.3.0），导致 `pip-compile` 直接失败、
+  可选依赖分组无法整组安装。现收敛为 `xlwt>=1.3,<2`。
+- 新增 `scripts/gen_requirements_lock.py`（自研 lock 生成器：pip 解析闭包 +
+  per-version JSON 取全平台哈希 + 缓存复用）、`scripts/gen_sbom.py`
+  （CycloneDX 1.5 SBOM）、`scripts/verify_release.py`（装载前校验器：
+  验签 → sha256 → 包内逐文件哈希 → lock 一致性 → SBOM → 构建环境）。
+- `build_package.py` 的 manifest 增记 `requirements_lock_sha256` /
+  `requirements_lock_pins` / `requirements_dev_lock_sha256` / `build_env`；
+  manifest **同时随包分发**（收包方只有 zip 也能核对包内文件与 lock）。
+- doctor 新增「H. 供应链」组（**必装项版本与 lock 不一致 → FAIL 禁止投产**，
+  可选项不一致 → WARN）；CI 新增 `lock` job（三重校验：结构完整 + 哈希齐备 /
+  `--require-hashes` 可装 / pip-compile 重新编译后直接依赖 pin 一致），
+  且 CI **自身也按 lock 安装**（否则「回归全绿」不代表可复现）；
+  新增 `.github/workflows/release.yml`（产出 `.sig` + SBOM 并附到 Release）。
+- **验收硬指标达成**：篡改包上 `verify_release.py` 返回**退出码 1**。
+
+### ⑦ 待补批次十四剩余项
+
+#92（manifest 版本/摘要自证）、#93（静态检查与覆盖率门槛）、
+#94（zip bomb 与体积上限）尚未完成，完成后另行补录。
+
 ## [Unreleased] - 2026-12-12（v1.6.0：批次十三 #83 文档级偏移漂移修复 + #84 装载验证改进项）
 
 > **main 领先 Release 说明**：本节变更已合并入 main（`version: 1.6.0`），

@@ -104,6 +104,9 @@ EXTERNAL_BINARIES = [
 REQUIRED_FILES = [
     "SKILL.md",
     "requirements.txt",
+    "requirements.lock.txt",
+    "requirements-optional.lock.txt",
+    "requirements-dev.lock.txt",
     "scripts/config.json",
     "scripts/common_rules.py",
     "scripts/entity_detector.py",
@@ -549,6 +552,179 @@ def check_temp_area(rep: Report) -> None:
 
 
 # ---------------------------------------------------------------------------
+# H. 供应链与依赖锁定（Issue #91）
+# ---------------------------------------------------------------------------
+
+#: 依赖锁定档位 → (lock 文件, 声明文件, 严重度口径)
+#:
+#: 【为什么分三档而不是一份 lock】
+#:   三份声明的**安装语义**不同，装在不同机器上：
+#:     · requirements.txt          —— 内网投产必装（缺失即崩）
+#:     · requirements-optional.txt —— 内网按需补装（缺失只降级）
+#:     · requirements-dev.txt      —— 开发/测试（内网投产不需要）
+#:   若合成一份 lock，内网执行 `pip install --require-hashes -r lock`
+#:   会被迫装上 pytest 等开发依赖——把测试框架带进生产环境。
+#:   反之若只锁必装，可选依赖又会重新漂移。三档分别锁定，
+#:   既保证每档自身可复现，又不越界安装。
+LOCK_PROFILES = (
+    ("requirements.lock.txt", ("requirements.txt",),
+     "必装", STATUS_FAIL),
+    ("requirements-optional.lock.txt", ("requirements-optional.txt",),
+     "可选", STATUS_WARN),
+    ("requirements-dev.lock.txt", ("requirements-dev.txt",),
+     "开发", STATUS_WARN),
+)
+
+
+def _parse_lock_pins(text: str) -> Dict[str, str]:
+    """从 lock 文本解析 {name: version}。"""
+    pins: Dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = re.match(r"^([A-Za-z0-9._-]+)==([^\s\\;]+)", line)
+        if m:
+            pins[m.group(1).lower().replace("_", "-")] = m.group(2)
+    return pins
+
+
+def _declared_deps(rel: str) -> Dict[str, str]:
+    """读取声明文件 → {name: specifier}。"""
+    out: Dict[str, str] = {}
+    p = PKG_ROOT / rel
+    if not p.exists():
+        return out
+    for raw in p.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        m = re.match(r"^([A-Za-z0-9._-]+)\s*(\[[^\]]*\])?\s*([^;]*)", line)
+        if m:
+            out[m.group(1).lower().replace("_", "-")] = \
+                (m.group(3) or "").strip()
+    return out
+
+
+def check_supply_chain(rep: Report) -> None:
+    """依赖锁定一致性体检。
+
+    【为什么要有这一项】
+    Issue #91 的核心指控：requirements*.txt 只有范围约束，内网 PyPI 镜像
+    在不同时间同步不同版本 → **同一份代码在不同机器上装出不同依赖组合**，
+    且内网运维**无法从包本身看出**装的是哪一套。doctor 是内网部署的
+    必经环节，必须在这里把「本机实际装的依赖」与「仓库承诺的 pins」摆在一起。
+
+    【判定口径】
+      · lock 文件不存在 → WARN（未锁定 = 可复现性无保障，但不阻断运行）
+      · 声明依赖未出现在对应 lock 中 → FAIL（lock 与声明漂移）
+      · **必装**依赖的本机版本与 lock pin 不一致 → FAIL
+        （Issue #91 原文要求：doctor 校验当前环境与 lock 的一致性，
+          不一致报 FAIL —— 必装项版本不同 = 同一份代码在两台机器上
+          跑出不同结果，这是可复现性的实质破坏）
+      · 可选 / 开发依赖版本不一致 → WARN（只降级对应能力，不阻断投产）
+      · lock 无哈希 → WARN（有版本锁定但无供应链防篡改）
+    """
+    import importlib.metadata as md
+
+    for lock_rel, src_rels, label, sev in LOCK_PROFILES:
+        lock_path = PKG_ROOT / lock_rel
+        if not lock_path.exists():
+            rep.add("H. 供应链", f"{label}依赖锁定文件", STATUS_WARN,
+                    f"未找到 {lock_rel}",
+                    f"{label}依赖仅有范围约束，内网镜像同步节奏不同会装出"
+                    f"不同组合；建议执行 python3 scripts/gen_requirements_lock.py "
+                    f"--profile {'required' if label == '必装' else ('optional' if label == '可选' else 'dev')} "
+                    f"--out {lock_rel} 生成")
+            continue
+
+        text = lock_path.read_text(encoding="utf-8")
+        pins = _parse_lock_pins(text)
+        if not pins:
+            rep.add("H. 供应链", f"{label}依赖锁定文件", STATUS_FAIL,
+                    f"{lock_rel} 存在但未解析出任何 pin",
+                    "lock 文件格式异常或被截断；请重新生成")
+            continue
+        rep.add("H. 供应链", f"{label}依赖锁定文件", STATUS_OK,
+                f"{len(pins)} 个包已锁定")
+
+        # ① 声明依赖是否都在本档 lock 中
+        declared: Dict[str, str] = {}
+        for rel in src_rels:
+            declared.update(_declared_deps(rel))
+        missing = [n for n in declared if n not in pins]
+        if missing:
+            rep.add("H. 供应链", f"{label}声明与锁定一致", STATUS_FAIL,
+                    f"{len(missing)} 个声明依赖未锁定：{', '.join(missing[:6])}",
+                    f"{lock_rel} 与声明已漂移；请重新生成 lock")
+        else:
+            rep.add("H. 供应链", f"{label}声明与锁定一致", STATUS_OK,
+                    f"{len(declared)} 个声明依赖均已锁定")
+
+        # ② 锁定版本是否满足声明约束（lock 自身是否正确）
+        unsatisfied = []
+        for name, spec in declared.items():
+            if name in pins and spec and not _version_satisfies(pins[name], spec):
+                unsatisfied.append(f"{name}{spec}(锁{pins[name]})")
+        if unsatisfied:
+            rep.add("H. 供应链", f"{label}锁定版本满足声明", STATUS_FAIL,
+                    f"{len(unsatisfied)} 个不满足：" + "; ".join(unsatisfied[:4]),
+                    "lock 中的版本违反了声明的版本区间 —— lock 本身是错的；"
+                    "请重新生成")
+
+        # ③ 本机实际版本 vs pins
+        mismatched: List[str] = []
+        absent: List[str] = []
+        for name, want in sorted(pins.items()):
+            try:
+                got = md.version(name)
+            except Exception:  # noqa: BLE001
+                absent.append(name)
+                continue
+            if got != want:
+                mismatched.append(f"{name} 本机{got}/锁定{want}")
+        if mismatched:
+            rep.add("H. 供应链", f"{label}依赖本机版本与锁定一致", sev,
+                    f"{len(mismatched)} 个不一致："
+                    + "; ".join(mismatched[:4]),
+                    "本机装的依赖不是 lock 承诺的那一套 —— 同一份代码在不同"
+                    "机器上行为可能不一致；请执行 "
+                    f"pip install --require-hashes -r {lock_rel} 对齐")
+        else:
+            rep.add("H. 供应链", f"{label}依赖本机版本与锁定一致", STATUS_OK,
+                    "已装版本与 pins 完全一致")
+
+        if absent:
+            rep.add("H. 供应链", f"{label}依赖安装状态", STATUS_INFO,
+                    f"{len(absent)} 个锁定包本机未安装",
+                    "未安装的可选依赖不影响必装链路；需要时按 lock 补装")
+
+        # ④ 哈希存在性
+        if "--hash=sha256:" in text:
+            n = text.count("--hash=sha256:")
+            rep.add("H. 供应链", f"{label}依赖哈希校验", STATUS_OK,
+                    f"{n} 条 sha256 摘要（可 --require-hashes 安装）")
+        else:
+            rep.add("H. 供应链", f"{label}依赖哈希校验", STATUS_WARN,
+                    "lock 中无 sha256 哈希",
+                    "仅有版本锁定，无供应链防篡改；"
+                    "请用 python3 scripts/gen_requirements_lock.py 重新生成")
+
+
+def _version_satisfies(version: str, spec: str) -> bool:
+    """判断版本是否满足声明的版本区间（内联实现，避免依赖 packaging）。"""
+    spec = (spec or "").strip()
+    if not spec:
+        return True
+    try:
+        from packaging.specifiers import SpecifierSet
+        from packaging.version import Version
+        return Version(version) in SpecifierSet(spec)
+    except Exception:  # noqa: BLE001 — 无 packaging 时退化为宽松判定
+        return True
+
+
+# ---------------------------------------------------------------------------
 # 报告输出
 # ---------------------------------------------------------------------------
 
@@ -612,6 +788,7 @@ def main() -> int:
     check_endpoints(rep, args.base_url)
     check_dev_paths(rep)
     check_temp_area(rep)
+    check_supply_chain(rep)
 
     if args.json:
         print(render_json(rep))

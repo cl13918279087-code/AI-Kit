@@ -211,34 +211,49 @@ python3 scripts/endpoint_check.py --base-url http://llm-gateway.intranet.corp/v1
 
 ### 1. 构建分发包（交付物）
 
-仓库 ≠ 可交付物。构建脚本产出**最小运行集**三件套：
+仓库 ≠ 可交付物。构建脚本产出**最小运行集**：
 
 ```bash
 python3 scripts/build_package.py
 # 产出 dist/doc-redact-1.0.0.zip
-#      dist/doc-redact-1.0.0.zip.sha256      （验签）
-#      dist/doc-redact-1.0.0.manifest.json  （逐文件 SHA256 + 依赖声明）
+#      dist/doc-redact-1.0.0.zip.sha256      （完整性摘要）
+#      dist/doc-redact-1.0.0.manifest.json  （逐文件 SHA256 + 依赖声明 + 依赖锁定摘要 + 构建环境）
 ```
 
 打包时自动剥离 `tests/`、`docs/`、`.github/`、`scripts/mine_*.py` 等开发资产，
 并**剥离 `config.json` 中的内联真实人名库**；若未配置 `full_name_list_file`，
 构建会**直接失败**（拒绝交付「看着干净但能力残缺」的包）。
 
+> **Issue #91**：Release 流水线还会在发布时额外产出
+> `doc-redact-*.zip.sig`（GPG 分离签名）与 `doc-redact-*.sbom.json`
+> （CycloneDX 1.5 依赖清单），使发布物可自证「由谁构建、装了哪些依赖」。
+
 ### 2. 内网侧安装与自检
 
 ```bash
-sha256sum -c doc-redact-1.0.0.zip.sha256
+# 装载前完整校验（验签 + 摘要 + 包内逐文件哈希 + lock 一致性 + SBOM）
+python3 scripts/verify_release.py \
+  --package doc-redact-1.0.0.zip \
+  --sha256  doc-redact-1.0.0.zip.sha256 \
+  --sig     doc-redact-1.0.0.zip.sig \
+  --public-key release-public.asc \
+  --sbom    doc-redact-1.0.0.sbom.json \
+  --lock    requirements.lock.txt
+# 退出码非 0 → 禁止装载
+
 unzip doc-redact-1.0.0.zip -d /opt/agent-skills/doc-redact
 
-# 离线安装（内网无公网 pip）
-pip install --no-index --find-links=/opt/wheelhouse -r requirements.txt
+# 离线安装（内网无公网 pip）—— 推荐按锁定文件安装，强制哈希校验
+pip install --no-index --find-links=/opt/wheelhouse --require-hashes \
+  -r requirements.lock.txt
 
 # 装载后体检（内网投产门禁）
 cd /opt/agent-skills/doc-redact && python3 scripts/doctor.py
 ```
 
-`doctor.py` 覆盖六组检查：Python 版本、必需/可选 Python 包、外部二进制、
-包内必需文件、LLM 端点合规、开发者本机路径残留。
+`doctor.py` 覆盖八组检查：Python 版本、必需/可选 Python 包、外部二进制、
+包内必需文件、LLM 端点合规、开发者本机路径残留、临时区与数据生命周期、
+**依赖锁定一致性**（Issue #91）。
 
 | 退出码 | 含义 | 处置 |
 |--------|------|------|
@@ -312,6 +327,52 @@ Linux 读 `/proc/mounts` 的挂载选项，macOS 查 `diskutil info` 的 FileVau
 # 高敏场景：产出成功后覆写并删除原件（不可逆，需显式请求）
 python3 scripts/redact_all.py 机密文档.docx --output 脱敏件.docx --shred-input
 ```
+
+### 7. 依赖锁定与供应链可信度（Issue #91）
+
+`requirements*.txt` 只有范围约束（如 `lxml>=4.9,<6`）。内网 PyPI 镜像在
+不同时间同步不同版本 → **同一份代码在不同机器上装出不同的依赖组合**，
+且这种差异从包里**看不出来**。三档 lock 把它固定下来：
+
+```bash
+# 必装（内网投产核心）—— 强制按锁定版本 + 哈希校验安装
+pip install --require-hashes -r requirements.lock.txt
+
+# 可选（按需补装 .doc 转换 / Excel / PDF / OCR / Logo 检测 / 分词）
+pip install --require-hashes -r requirements-optional.lock.txt
+
+# 开发/测试（内网投产不需要）
+pip install --require-hashes -r requirements-dev.lock.txt
+
+# 刷新 lock（需公网；CI 用 pip-compile 交叉校验）
+python3 scripts/gen_requirements_lock.py --profile required  --out requirements.lock.txt
+python3 scripts/gen_requirements_lock.py --source requirements.txt \
+        --source requirements-optional.txt \
+        --out requirements-optional.lock.txt
+python3 scripts/gen_requirements_lock.py --profile dev --out requirements-dev.lock.txt
+
+# 交叉校验：与 pip-compile 的 pin 逐条比对，不一致即失败
+python3 scripts/gen_requirements_lock.py --check
+```
+
+| 产物 | 作用 |
+|---|---|
+| `requirements.lock.txt` | 必装档版本 pin + 每个制品的 sha256（随包分发） |
+| `requirements-optional.lock.txt` | 可选档 lock |
+| `requirements-dev.lock.txt` | 开发档 lock |
+| `manifest.json` 的 `requirements_lock_sha256` | 记录 lock 摘要，装载前可核对 |
+| `manifest.json` 的 `build_env` | 记录构建时的 Python 版本与依赖版本 |
+| `doc-redact-*.sbom.json` | CycloneDX 1.5 SBOM（组件 + purl + 哈希），供 trivy / grype / 内网合规扫描器消费 |
+| `doc-redact-*.zip.sig` | GPG 分离签名，证明构建者身份 |
+
+> 三档 lock 之所以分开：三份声明的安装语义不同（必装=缺失即崩 /
+> 可选=缺失只降级 / 开发=内网不需要），合成一份会迫使内网把 pytest
+> 等开发依赖装进生产环境。三档中**共享的包版本必须一致**（CI 校验）。
+
+`doctor.py` 的 **H. 供应链** 组会逐包比对「本机实际装的版本」与「lock 承诺的 pins」——
+**必装项不一致报 FAIL（禁止投产）**，可选项不一致报 WARN；lock 缺失报 WARN。
+发布流水线在打包后先跑一次 `verify_release.py`，**篡改包会被拦下（退出码非 0）**，
+不通过则不发布。
 
 ## OpenClaw Skill 使用
 
