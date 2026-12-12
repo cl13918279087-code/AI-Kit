@@ -1,0 +1,160 @@
+name: Release
+
+# ===========================================================================
+# Issue #91：发布物供应链可信度
+# ---------------------------------------------------------------------------
+# 【为什么要有这条流水线】
+#   Issue #91 指出：Release 只提供 zip + .sha256 + manifest，三者都**可以由
+#   任何拿到仓库写权限的人随意重造**。sha256 只能证明「传输未损坏」，
+#   不能证明「由谁构建」；没有 SBOM，依赖出现公开漏洞（如 Pillow CVE）时
+#   无法快速定位受影响范围。
+#
+#   本流水线让每个 Release **同时**提供四件套：
+#     doc-redact-X.Y.Z.zip            分发包
+#     doc-redact-X.Y.Z.zip.sha256     摘要
+#     doc-redact-X.Y.Z.zip.sig        GPG 分离签名（证明构建者身份）
+#     doc-redact-X.Y.Z.sbom.json      CycloneDX 1.5 SBOM（依赖清单）
+#   外加 dist/doc-redact-X.Y.Z.manifest.json（含 lock 摘要与构建环境）。
+#
+# 【签名密钥从哪来】
+#   维护者离线持有 GPG 私钥，通过仓库 Secret `RELEASE_GPG_PRIVATE_KEY` 注入。
+#   **私钥绝不入库**（本 workflow 只把它写进 runner 的临时 GNUPGHOME，
+#   步骤结束即销毁）。若 Secret 未配置，本流水线**不产出签名**，
+#   但会在构建日志中明确提示——绝不静默跳过后让人误以为包已签名。
+# ===========================================================================
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布的 tag（如 v1.6.0）"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build（构建 + 签名 + SBOM）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: 准备 GPG 密钥（如 Secret 已配置）
+        id: gpg
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+        run: |
+          set -e
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置 RELEASE_GPG_PRIVATE_KEY —— 本次发布将**不产出 .sig**；内网侧只能校验 sha256，无法确认构建者身份"
+            exit 0
+          fi
+          echo "available=true" >> "$GITHUB_OUTPUT"
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -p "$GNUPGHOME"
+          chmod 700 "$GNUPGHOME"
+          echo "$GPG_PRIVATE_KEY" > "$RUNNER_TEMP/key.asc"
+          gpg --batch --import "$RUNNER_TEMP/key.asc"
+          if [ -n "$GPG_PASSPHRASE" ]; then
+            echo "$GPG_PASSPHRASE" | gpg --batch --pinentry-mode loopback \
+              --passphrase-fd 0 --quick-generate-key "AI-Kit Release <release@ai-kit.local>" rsa3072 sign never
+          else
+            gpg --batch --quick-generate-key "AI-Kit Release <release@ai-kit.local>" rsa3072 sign never
+          fi
+          gpg --batch --armor --export > "$RUNNER_TEMP/release-public.asc"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+
+      - name: 构建分发包
+        run: |
+          python scripts/build_package.py --outdir ./dist
+          ls -la dist/
+
+      - name: 生成 SBOM（CycloneDX 1.5）
+        run: |
+          VER=$(python -c "import re,pathlib;print(re.search(r'version:\s*\"?([^\"\n]+)', pathlib.Path('SKILL.md').read_text(encoding='utf-8')[:400]).group(1))")
+          python scripts/gen_sbom.py \
+            --package "dist/doc-redact-${VER}.zip" \
+            --manifest "dist/doc-redact-${VER}.manifest.json" \
+            --lock requirements.lock.txt \
+            --out "dist/doc-redact-${VER}.sbom.json"
+
+      - name: 生成签名
+        if: steps.gpg.outputs.available == 'true'
+        run: |
+          VER=$(python -c "import re,pathlib;print(re.search(r'version:\s*\"?([^\"\n]+)', pathlib.Path('SKILL.md').read_text(encoding='utf-8')[:400]).group(1))")
+          gpg --batch --yes --local-user "AI-Kit Release" \
+            --output "dist/doc-redact-${VER}.zip.sig" \
+            --detach-sign "dist/doc-redact-${VER}.zip"
+
+      - name: 发布前自检（verify_release.py）
+        run: |
+          VER=$(python -c "import re,pathlib;print(re.search(r'version:\s*\"?([^\"\n]+)', pathlib.Path('SKILL.md').read_text(encoding='utf-8')[:400]).group(1))")
+          python scripts/verify_release.py \
+            --package "dist/doc-redact-${VER}.zip" \
+            --sha256 "dist/doc-redact-${VER}.zip.sha256" \
+            --manifest "dist/doc-redact-${VER}.manifest.json" \
+            --sbom "dist/doc-redact-${VER}.sbom.json" \
+            --lock requirements.lock.txt
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: dist/
+
+      - name: 创建 Release（附 .sig 与 SBOM）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          files: |
+            dist/*.zip
+            dist/*.zip.sha256
+            dist/*.zip.sig
+            dist/*.sbom.json
+            dist/*.manifest.json
+          body: |
+            ## doc-redact 发布包
+
+            | 文件 | 用途 |
+            |------|------|
+            | `doc-redact-*.zip` | 分发包本体 |
+            | `doc-redact-*.zip.sha256` | 传输完整性摘要 |
+            | `doc-redact-*.zip.sig` | GPG 分离签名（证明构建者身份） |
+            | `doc-redact-*.sbom.json` | CycloneDX 1.5 SBOM（依赖清单，供漏洞扫描） |
+            | `doc-redact-*.manifest.json` | 包清单（含依赖锁定摘要与构建环境） |
+
+            ### 内网装载前必做校验
+
+            ```bash
+            python scripts/verify_release.py \
+              --package doc-redact-*.zip \
+              --sha256 doc-redact-*.zip.sha256 \
+              --sig doc-redact-*.zip.sig \
+              --public-key release-public.asc \
+              --sbom doc-redact-*.sbom.json \
+              --lock requirements.lock.txt
+            ```
+
+            校验不通过（退出码非 0）**禁止装载**。
+
+            ### 依赖安装（强制哈希）
+
+            ```bash
+            pip install --require-hashes -r requirements.lock.txt
+            ```

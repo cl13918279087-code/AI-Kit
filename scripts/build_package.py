@@ -29,10 +29,13 @@ import argparse
 import hashlib
 import json
 import os
+import platform
+import re
 import shutil
+import sys
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 PKG_ROOT = Path(__file__).resolve().parent.parent
 sys_version = "1.0.0"
@@ -45,6 +48,15 @@ REQUIRED_INCLUDE = [
     "requirements.txt",
     "requirements-optional.txt",
     "requirements-dev.txt",
+    # 【Issue #91】依赖锁定文件随包分发：内网装载时可执行
+    #   `pip install --require-hashes -r requirements.lock.txt`，
+    #   杜绝「同一份代码在不同机器装出不同依赖组合」。
+    "requirements.lock.txt",
+    "requirements-optional.lock.txt",
+    "requirements-dev.lock.txt",
+    # 【Issue #91】装载前校验器随包分发：内网拿到包先跑 verify_release.py，
+    #   验签 + 校验 sha256 + 校验 lock 一致性，不通过不装载。
+    "scripts/verify_release.py",
     "scripts/config.json",
     "scripts/common_rules.py",
     "scripts/entity_detector.py",
@@ -281,6 +293,105 @@ def read_version() -> str:
             if line.strip().startswith("version:"):
                 return line.split(":", 1)[1].strip().strip("\"'")
     return sys_version
+
+
+# ---------------------------------------------------------------------------
+# Issue #91：供应链可信度 —— manifest 记录 lock 摘要与构建环境
+# ---------------------------------------------------------------------------
+# 【为什么 manifest 必须记这两样】
+#   Issue #91 的核心指控是「发布物无法自证」：
+#     · 只有 zip + sha256 → 只能证明「传输没坏」，**证明不了「装的是哪套依赖」**。
+#       内网运维拿到包后，无法回答「这台机器上的 lxml 是 4.9 还是 5.4」。
+#     · 没有构建环境 → 同一份 lock 在不同 Python / 不同依赖版本下装出来的
+#       运行时行为可能不同，而包本身对此**一字不提**。
+#   记下来之后，verify_release.py 才能在装载前把「包声明的依赖组合」
+#   与「内网实际要装的依赖组合」对齐，不一致即阻断。
+#
+# 【lock 文件缺失时怎么办】
+#   不阻断构建（build_package 是开发侧日常动作，lock 可能尚未生成），
+#   但 manifest 里显式写 null，并在 build_env 里记 lock_missing=true——
+#   让下游 verify_release / doctor 能识别出「这个包没带依赖锁定信息」。
+
+LOCK_FILE = "requirements.lock.txt"
+OPT_LOCK_FILE = "requirements-optional.lock.txt"
+DEV_LOCK_FILE = "requirements-dev.lock.txt"
+
+#: 包内 manifest 条目名（Issue #91）——ASCII，与包内路径口径一致
+MANIFEST_ENTRY = "manifest.json"
+
+
+def _sha256_of(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def collect_build_env() -> Dict[str, Any]:
+    """采集构建环境（Python 版本 + 当前环境已安装的关键依赖版本）。
+
+    【为什么记录「当前环境已安装版本」而不是「lock 里的版本」】
+      build_env 记录的是**这次构建实际发生在什么环境里**——这是排查
+      「同一份 lock 在 A 机正常、B 机崩」时最直接的线索。而 lock 摘要
+      记录的是**依赖组合的承诺**。两者角色不同，不能互相替代：
+      前者是事实，后者是承诺。
+    """
+    import importlib.metadata as md
+
+    env: Dict[str, Any] = {
+        "python_version": "{}.{}.{}".format(*sys.version_info[:3]),
+        "python_implementation": platform.python_implementation(),
+        "platform": platform.platform(),
+        "dependencies": {},
+    }
+    # 关键依赖 = 必装 + 可选声明里的包名，取当前环境实际装到的版本
+    names: List[str] = []
+    for rel in ("requirements.txt", "requirements-optional.txt"):
+        p = PKG_ROOT / rel
+        if not p.exists():
+            continue
+        for raw in p.read_text(encoding="utf-8").splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if not line:
+                continue
+            m = re.match(r"^([A-Za-z0-9._-]+)", line)
+            if m:
+                names.append(m.group(1))
+    for name in names:
+        try:
+            env["dependencies"][name] = md.version(name)
+        except Exception:  # noqa: BLE001 — 未安装即缺失，不阻断构建
+            env["dependencies"][name] = None
+    return env
+
+
+def lock_info() -> Dict[str, Any]:
+    """返回 {sha256, present, pins} —— lock 文件摘要与 pin 清单。"""
+    p = PKG_ROOT / LOCK_FILE
+    if not p.exists():
+        return {"sha256": None, "present": False, "pins": {}}
+    pins: Dict[str, str] = {}
+    cur: Optional[str] = None
+    for raw in p.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = re.match(r"^([A-Za-z0-9._-]+)==([^\s\\;]+)", line)
+        if m:
+            cur = m.group(1).lower().replace("_", "-")
+            pins[cur] = m.group(2)
+    return {"sha256": _sha256_of(p), "present": True, "pins": pins}
+
+
+def dev_lock_info() -> Dict[str, Any]:
+    """可选 / 开发期 lock 的摘要（内网投产不需要，但随包留存以便内网自测）。"""
+    out: Dict[str, Any] = {}
+    for key, rel in (("optional", OPT_LOCK_FILE), ("dev", DEV_LOCK_FILE)):
+        p = PKG_ROOT / rel
+        out[f"{key}_sha256"] = _sha256_of(p) if p.exists() else None
+    return out
+
 
 
 def _runtime_closure() -> set:
@@ -816,8 +927,35 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
         manifest["optional_dependencies"] = opt_deps
         manifest["external_binaries"] = ["tesseract (+chi_sim)", "LibreOffice"]
 
+        # ---- Issue #91：供应链可信度 ----
+        # 记录「依赖组合承诺」（lock 摘要）与「构建环境事实」（build_env）。
+        # 内网装载前用 verify_release.py 对齐这两者，不一致即阻断。
+        lock = lock_info()
+        manifest["requirements_lock_sha256"] = lock["sha256"]
+        manifest["requirements_lock_pins"] = lock["pins"]
+        dev_lock = dev_lock_info()
+        manifest["requirements_optional_lock_sha256"] = dev_lock["optional_sha256"]
+        manifest["requirements_dev_lock_sha256"] = dev_lock["dev_sha256"]
+        build_env = collect_build_env()
+        build_env["lock_present"] = lock["present"]
+        manifest["build_env"] = build_env
+
         write_dist_readme(zf, version, [f["path"] for f in manifest["files"]],
                           deps, opt_deps, strip_pii)
+
+        # ---- Issue #91：把 manifest 一并放进包内 ----
+        # 【为什么包外、包内各留一份】
+        #   包外的 manifest 带 package_sha256（整包摘要），只能由构建方在
+        #   打包完成后写出；而**收包方手里往往只有 zip 这一个文件**
+        #   （内网镜像只同步了 zip，manifest 留在开发侧）。
+        #   没有包内 manifest，收包方就无法核对「包内每个文件是否与清单一致」，
+        #   verify_release.py 也就无从判断 lock 一致性 —— 于是**篡改包检测
+        #   整条链子在真实场景里是断的**。
+        #   包内 manifest 不含 package_sha256（那是整包摘要，写进包内会
+        #   自我引用），其余字段与包外一致。
+        _zip_write(zf, MANIFEST_ENTRY,
+                   json.dumps(manifest, ensure_ascii=False,
+                              indent=2).encode("utf-8"))
 
     # SHA256
     digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()

@@ -122,6 +122,177 @@ jobs:
         run: |
           python scripts/scan_repo_pii.py
 
+  # ===========================================================================
+  # lock：依赖锁定校验（Issue #91）
+  # ---------------------------------------------------------------------------
+  # 【为什么必须有这道流水线】
+  #   Issue #91 查出：requirements*.txt 只有范围约束，内网 PyPI 镜像在不同
+  #   时间同步不同版本 → 同一份代码在不同机器上装出**不同的依赖组合**，
+  #   且这种差异**在开发期完全不可见**（本机永远是那一份）。requirements.txt
+  #   里「精确锁定版本见 requirements.lock.txt」这句话此前是**空头支票**——
+  #   文件根本不存在。
+  #
+  # 【本 job 校验三件事】
+  #   1. lock 能被 pip 以 --require-hashes 模式**真的装出来**（哈希与依赖
+  #      闭包自洽）——这是最强的一条，供应链防篡改就靠它；
+  #   2. requirements 声明的每个直接依赖都在 lock 中被 pin（防漂移）；
+  #   3. pip-compile 重新编译后，直接依赖的 pin 与仓库 lock 一致
+  #      （传递依赖随 Python 版本/平台变化，只提示不阻断，避免误报）。
+  #
+  # 【为什么不逐字节比对 lock 文件】
+  #   pip-compile 的哈希块随 PyPI 制品增删而变（本项目可选依赖含 numpy /
+  #   opencv-python 等大包，全平台制品数在百量级），逐字节比对会因
+  #   「PyPI 新增了一个 wheel」而误报。归一化比对（比 pin，不比哈希）
+  #   才是「依赖组合是否漂移」的正确口径。
+  # ===========================================================================
+  lock:
+    name: Lock（依赖锁定一致性）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装依赖（含 pip-tools）
+        run: |
+          python -m pip install --upgrade pip
+          pip install pip-tools
+
+      - name: lock 文件必须存在且结构完整
+        run: |
+          python - <<'PY'
+          import pathlib, re, sys
+          def pins_of(path):
+              out = {}
+              for raw in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
+                  line = raw.strip()
+                  if not line or line.startswith("#"):
+                      continue
+                  m = re.match(r"^([A-Za-z0-9._-]+)==([^\s\\;]+)", line)
+                  if m:
+                      out[m.group(1).lower().replace("_", "-")] = m.group(2)
+              return out
+          def direct_of(rel):
+              out = set()
+              for raw in pathlib.Path(rel).read_text(encoding="utf-8").splitlines():
+                  line = raw.split("#", 1)[0].strip()
+                  if not line:
+                      continue
+                  m = re.match(r"^([A-Za-z0-9._-]+)", line)
+                  if m:
+                      out.add(m.group(1).lower().replace("_", "-"))
+              return out
+          # 三档 lock（必装 / 可选 / 开发）分别校验
+          for lock_rel, src_rels in (
+                  ("requirements.lock.txt", ("requirements.txt",)),
+                  ("requirements-optional.lock.txt",
+                   ("requirements.txt", "requirements-optional.txt")),
+                  ("requirements-dev.lock.txt", ("requirements-dev.txt",)),
+          ):
+              p = pathlib.Path(lock_rel)
+              if not p.exists():
+                  print(f"[FAIL] {lock_rel} 不存在")
+                  sys.exit(1)
+              pins = pins_of(lock_rel)
+              if not pins:
+                  print(f"[FAIL] {lock_rel} 中未解析出任何 pin")
+                  sys.exit(1)
+              missing = []
+              for rel in src_rels:
+                  for name in direct_of(rel):
+                      if name not in pins:
+                          missing.append(name)
+              if missing:
+                  print(f"[FAIL] {lock_rel} 未覆盖声明依赖:", missing)
+                  sys.exit(1)
+              if "--hash=sha256:" not in p.read_text(encoding="utf-8"):
+                  print(f"[FAIL] {lock_rel} 无 sha256 哈希 —— 无供应链防篡改能力")
+                  sys.exit(1)
+              print(f"[OK] {lock_rel}: {len(pins)} 个包已锁定，声明依赖全部覆盖")
+          PY
+
+      - name: lock 必须能以 --require-hashes 模式安装（哈希与闭包自洽）
+        run: |
+          python -m pip install --dry-run --ignore-installed --require-hashes \
+            -r requirements.lock.txt
+          python -m pip install --dry-run --ignore-installed --require-hashes \
+            -r requirements-dev.lock.txt
+
+      - name: pip-compile 重新编译并比对直接依赖的 pin
+        run: |
+          pip-compile --generate-hashes --quiet --output-file=/tmp/relock.txt \
+            requirements.txt
+          pip-compile --generate-hashes --quiet \
+            --output-file=/tmp/relock-optional.txt \
+            requirements.txt requirements-optional.txt
+          pip-compile --generate-hashes --quiet --output-file=/tmp/relock-dev.txt \
+            requirements-dev.txt
+          python - <<'PY'
+          import pathlib, re, sys
+          def pins(path):
+              out = {}
+              for raw in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
+                  line = raw.strip()
+                  if not line or line.startswith("#"):
+                      continue
+                  line = line.split("#", 1)[0].strip().rstrip("\\").strip()
+                  if not line or "--hash" in line:
+                      continue
+                  m = re.match(r"^([A-Za-z0-9._-]+)==([^\s\\;]+)", line)
+                  if m:
+                      out[m.group(1).lower().replace("_", "-")] = m.group(2)
+              return out
+          def direct_of(rel):
+              out = set()
+              for raw in pathlib.Path(rel).read_text(encoding="utf-8").splitlines():
+                  line = raw.split("#", 1)[0].strip()
+                  if not line:
+                      continue
+                  m = re.match(r"^([A-Za-z0-9._-]+)", line)
+                  if m:
+                      out.add(m.group(1).lower().replace("_", "-"))
+              return out
+          ok = True
+          for lock_rel, new_rel, src_rels in (
+                  ("requirements.lock.txt", "/tmp/relock.txt",
+                   ("requirements.txt",)),
+                  ("requirements-optional.lock.txt", "/tmp/relock-optional.txt",
+                   ("requirements.txt", "requirements-optional.txt")),
+                  ("requirements-dev.lock.txt", "/tmp/relock-dev.txt",
+                   ("requirements-dev.txt",)),
+          ):
+              repo = pins(lock_rel)
+              new = pins(new_rel)
+              direct = set()
+              for rel in src_rels:
+                  direct |= direct_of(rel)
+              bad = []
+              for name in sorted(direct):
+                  if name in repo and name in new and repo[name] != new[name]:
+                      bad.append(f"{name}: 仓库 {repo[name]} vs 现编译 {new[name]}")
+              if bad:
+                  ok = False
+                  print(f"[FAIL] {lock_rel} 的直接依赖 pin 与重新编译结果不一致：")
+                  for b in bad:
+                      print("  -", b)
+              else:
+                  print(f"[OK] {lock_rel}: {len(direct)} 个直接依赖的 pin 一致")
+              only_repo = sorted(set(repo) - set(new))
+              only_new = sorted(set(new) - set(repo))
+              if only_repo or only_new:
+                  print(f"  [提示] 传递依赖集合存在差异（平台/Python 版本相关，只提示）：")
+                  if only_repo:
+                      print("    仅仓库有:", ", ".join(only_repo[:10]))
+                  if only_new:
+                      print("    仅新编译有:", ", ".join(only_new[:10]))
+          if not ok:
+              print("请执行 python3 scripts/gen_requirements_lock.py 刷新 lock")
+              sys.exit(1)
+          PY
+
   unit:
     name: Unit Tests（单元与回归）
     runs-on: ubuntu-latest
@@ -143,7 +314,12 @@ jobs:
           #   tests/test_degradation_audit.py 均 `import pipeline`，
           #   导致这两个文件在 CI 上直接 collection error。
           #   改为按 requirements 安装后，声明与实装不再可能漂移。
-          pip install -r requirements.txt -r requirements-dev.txt
+          # 【Issue #91】按 lock 文件安装（强制哈希校验）——
+          #   CI 环境也必须是可复现的：若 CI 装出的依赖组合与仓库承诺的
+          #   lock 不同，则「回归全绿」这件事本身就不代表任何东西。
+          #   哈希校验还能挡住「PyPI 上游制品被替换」这一类供应链攻击。
+          pip install --require-hashes -r requirements.lock.txt
+          pip install --require-hashes -r requirements-dev.lock.txt
 
       - name: 单元与回归测试
         run: |
@@ -168,7 +344,12 @@ jobs:
       - name: 安装依赖
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt -r requirements-dev.txt
+          # 【Issue #91】按 lock 文件安装（强制哈希校验）——
+          #   CI 环境也必须是可复现的：若 CI 装出的依赖组合与仓库承诺的
+          #   lock 不同，则「回归全绿」这件事本身就不代表任何东西。
+          #   哈希校验还能挡住「PyPI 上游制品被替换」这一类供应链攻击。
+          pip install --require-hashes -r requirements.lock.txt
+          pip install --require-hashes -r requirements-dev.lock.txt
 
       - name: 八项指标门禁（唯一阈值源 scripts/bench_metrics.py）
         run: |
@@ -216,7 +397,12 @@ jobs:
       - name: 安装依赖
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt -r requirements-dev.txt
+          # 【Issue #91】按 lock 文件安装（强制哈希校验）——
+          #   CI 环境也必须是可复现的：若 CI 装出的依赖组合与仓库承诺的
+          #   lock 不同，则「回归全绿」这件事本身就不代表任何东西。
+          #   哈希校验还能挡住「PyPI 上游制品被替换」这一类供应链攻击。
+          pip install --require-hashes -r requirements.lock.txt
+          pip install --require-hashes -r requirements-dev.lock.txt
 
       - name: 构建分发包
         run: |
