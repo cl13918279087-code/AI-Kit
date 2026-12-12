@@ -26,6 +26,12 @@ redact_all.py - 文档脱敏统一入口
   # 【Issue #90】高敏场景：产出成功后覆写并删除原件（默认关闭，需显式请求）
   python3 redact_all.py input.docx --shred-input
 
+  # 【Issue #85】清单密级分档（默认 masked = 原文遮罩 + 指纹）
+  #   summary  仅统计，无实体明细
+  #   masked   实体原文/上下文一律遮罩 + sha256 指纹（默认）
+  #   full     落明文原文 —— 仅限受控区，须显式指定
+  python3 redact_all.py input.docx --manifest-level full
+
 【临时区与产物生命周期（Issue #90）】
   · 临时目录一律 0700，并在 atexit / SIGTERM / SIGINT 时兜底清理；
   · 进程启动时回收「属主进程已死」或「超 24h」的历史残留临时目录；
@@ -458,8 +464,8 @@ def write_redaction_manifest(output_path: str, counts: dict = None,
         # 【审计链 P0-3】降级事件随 manifest 归档（只有降级信息，无原文）
         m.add_degradations(degradation.get_degradations())
         json_path = str(out) + "_manifest.json"
-        m.save_json(json_path)
-        m.save_markdown(str(out) + "_manifest.md")
+        m.save_json(json_path, level=m.manifest_level)
+        m.save_markdown(str(out) + "_manifest.md", level=m.manifest_level)
         print(f"[归档] 裁决记录已随 manifest 归档: {json_path}")
         return json_path
     except Exception as e:
@@ -766,6 +772,8 @@ def main():
     agent_decisions = None
     auto_gray = False
     shred_input = False
+    # 【Issue #85】清单密级：默认 masked（原文遮罩 + 指纹），full 须显式指定
+    manifest_level = "masked"
 
     args = sys.argv[1:]
     while args:
@@ -789,12 +797,24 @@ def main():
         elif arg == "--shred-input":
             # 【Issue #90】原件销毁：默认关闭，仅显式请求时启用
             shred_input = True
+        elif arg.startswith("--manifest-level="):
+            manifest_level = arg.split("=", 1)[1]
+        elif arg == "--manifest-level":
+            manifest_level = args.pop(0)
         elif not arg.startswith("--"):
             files.append(arg)
 
     if not files:
         print("[错误] 请指定输入文件", file=sys.stderr)
         sys.exit(1)
+
+    # 【Issue #85】清单密级取值校验：只认 summary / masked / full
+    if manifest_level not in ("summary", "masked", "full"):
+        print(f"[错误] --manifest-level 取值非法：{manifest_level}"
+              "（可选 summary / masked / full，默认 masked）", file=sys.stderr)
+        sys.exit(1)
+    if manifest_level == "full":
+        print("[密级] 清单将落明文原文（full 档）——请确认输出目录为受控区。")
 
     # 阶段一：灰区检测
     if detect_only:
@@ -829,6 +849,7 @@ def main():
                     decisions=read_decision_records(agent_decisions),
                     source_path=files[0],
                     mode="agent-decisions",
+                    manifest_level=manifest_level,
                 )
         finally:
             # 【合规】override 文件含实体原文，任务结束即清理（异常路径亦清理）
@@ -860,6 +881,7 @@ def main():
                 decisions=read_decision_records(pending_path) if pending_path else [],
                 source_path=files[0],
                 mode="auto-gray" if auto_gray else "manual",
+                manifest_level=manifest_level,
             )
         sys.exit(_exit_code_for_degradations())
     else:

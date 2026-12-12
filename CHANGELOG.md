@@ -13,6 +13,13 @@
   `[masked#xxxxxxxx]`；落盘权限收口到 `0600`。
 - 三档的差异此前完全不存在——运维在「要不要把清单发给业务方」这个问题上
   没有任何可选口径，只能二选一：发全文（泄露）或不发（没法排查）。
+- **收尾补录（CLI 闭环）**：`--manifest-level` 此前只存在于函数形参、CLI 未暴露，
+  验收标准「`--manifest-level full` 需显式指定」无法达成。现 `redact_all.py` 支持
+  `--manifest-level summary|masked|full`（两种写法），非法值退出码 1 且不产清单，
+  `full` 档打印密级醒目提示；`to_markdown()` 增 level 参数，
+  **Markdown 与 JSON 两出口同档同源**（此前 Markdown 恒遮罩、full 档下与 JSON
+  口径割裂）；summary 档 Markdown 不再输出实体明细章节。
+  新增 `tests/test_issue85_manifest_cli_level.py`（15 例）。
 
 ### ② fail-open 治理（#86）
 

@@ -395,6 +395,27 @@ output/
 └── .redact_state.json     # 断点续传状态（--resume 时生成）
 ```
 
+### 清单密级（Issue #85）
+
+清单**密级等同原件**，默认不落任何原文，落盘权限强制 `0600`。JSON 与 Markdown
+两个出口口径一致，可通过 `--manifest-level` 显式指定：
+
+| 档位 | 命令 | 清单内容 | 适用场景 |
+|------|------|----------|----------|
+| `summary` | `--manifest-level summary` | 仅统计（类别计数 / 总量 / 降级条数），无实体明细 | 可对外共享 |
+| `masked` | 默认（不传参数） | 实体原文遮罩 + `sha256` 前 8 位指纹；上下文只留指纹 | **默认**，随脱敏件归档 |
+| `full` | `--manifest-level full` | 落**明文原文** | 仅受控区，须显式指定 |
+
+```bash
+# 默认：清单为 masked 档，输出目录 grep 原始敏感值无命中
+python3 scripts/redact_all.py input.docx --output ./output
+
+# 受控区显式落明文（终端会打印密级提示）
+python3 scripts/redact_all.py input.docx --output ./output --manifest-level full
+```
+
+> `full` 档会打印 `[密级] 清单将落明文原文（full 档）` 提示；非法取值直接以退出码 1 终止。
+
 ## 退出码与降级产物
 
 「降级但产物仍生成」是典型的**静默失真**（如 `.doc` 经备用转换器转换后表格结构丢失）。

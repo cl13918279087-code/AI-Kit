@@ -449,8 +449,8 @@ def _write_manifest(output_path: str, counts: dict, degradations: list,
         except Exception:
             pass
         json_path = str(out) + "_manifest.json"
-        m.save_json(json_path)
-        m.save_markdown(str(out) + "_manifest.md")
+        m.save_json(json_path, level=m.manifest_level)
+        m.save_markdown(str(out) + "_manifest.md", level=m.manifest_level)
         return json_path
     except Exception as e:
         print(f"[提示] manifest 归档失败（{e}）", file=sys.stderr)
