@@ -7,10 +7,65 @@
 from __future__ import annotations
 
 import json
+import os
 import time
+import hashlib
 from dataclasses import dataclass, field, asdict
 from typing import List, Optional, Dict, Any
 from pathlib import Path
+
+
+# ---------------------------------------------------------------------------
+# 清单密级分级（Issue #85：清单 JSON 明文留存原始敏感值 = 二次泄露）
+# ---------------------------------------------------------------------------
+# 【问题】
+#   `save_json()` 对实体直接 `asdict()` 落盘，`text`（原始身份证/姓名）与
+#   `evidence`（上下文字符串）以**明文**写入 `<输出件>_manifest.json`，
+#   且与脱敏件同目录、同前缀。脱敏件干净，清单却是一份原始数据完整副本——
+#   运维"脱敏件 + 清单"打包回传 / 目录共享 / 备份采集时等于把原件再外发一次。
+#
+# 【口径】
+#   1. 三档密级：
+#        summary —— 仅统计（类别计数 / 总量 / 降级条数），**不含任何实体明细**；
+#        masked  —— **默认**。实体原文遮罩 + sha256(原值)[:8] 指纹，
+#                   可关联同一敏感值、不可还原；
+#        full    —— 仅显式指定时使用（受控区），落盘强制 0600。
+#   2. `evidence` / `context` 等**上下文**字段在任何非 full 档位一律不落原文
+#      （上下文可能夹带证件号等明文）。
+#   3. 所有档位落盘权限 0600（清单密级等同原件，见 references/redaction_spec.md）。
+#   4. 指纹用 sha256 前 8 位十六进制——**不含原文**，仅用于审计关联。
+# ---------------------------------------------------------------------------
+
+MANIFEST_LEVELS = ("summary", "masked", "full")
+
+#: 默认密级（masked）：既有可审计性，又不留明文
+DEFAULT_MANIFEST_LEVEL = "masked"
+
+
+def mask_value(text: str) -> str:
+    """实体原文遮罩：保留少量首字符 + 长度占位 + sha256 指纹。
+
+    例：'张三' → '张****#3a7f1b2c'；'110101199001011234' → '11******************#8f2c…'
+    不可还原原文，但同一敏感值多次出现时指纹一致，可用于审计关联。
+    """
+    if not text:
+        return ""
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
+    keep = 1 if len(text) <= 4 else 2
+    stars = max(4, len(text) - keep)
+    return f"{text[:keep]}{'*' * stars}#{digest}"
+
+
+def mask_context(text: str) -> str:
+    """上下文字段遮罩：只保留指纹，不保留任何片段。
+
+    上下文（evidence/context）常夹带证件号、手机号等明文，
+    遮罩首字符不足以消除泄露风险，故非 full 档位一律只留指纹。
+    """
+    if not text:
+        return ""
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
+    return f"[masked#{digest}]"
 
 
 @dataclass
@@ -70,10 +125,15 @@ class RedactionManifest:
     """
     脱敏清单主类
     收集所有检测到的敏感项，生成报告
+
+    【Issue #85：清单密级】
+      清单默认 **masked** 档：实体原文/上下文一律遮罩 + 指纹，
+      JSON 落盘权限 0600。需要明文时显式 `level="full"`（受控区）。
     """
 
-    def __init__(self, filename: str = ""):
+    def __init__(self, filename: str = "", level: str = DEFAULT_MANIFEST_LEVEL):
         self.filename = filename
+        self.manifest_level = level if level in MANIFEST_LEVELS else DEFAULT_MANIFEST_LEVEL
         self.created_at = time.strftime("%Y-%m-%d %H:%M:%S")
         self.entities: List[SensitiveEntity] = []
         self.image_items: List[ImageSensitiveItem] = []
@@ -159,15 +219,24 @@ class RedactionManifest:
         self.stats["total_unresolved"] = len(self.unresolved)
         self.stats["total_rejected"] = len(self.rejected)
 
-    def to_dict(self) -> Dict[str, Any]:
-        return {
+    def to_dict(self, level: Optional[str] = None) -> Dict[str, Any]:
+        """序列化清单。
+
+        【Issue #85】按密级输出：
+          · summary —— 仅统计，无任何实体明细；
+          · masked  —— **默认**，实体原文/上下文遮罩 + 指纹；
+          · full    —— 明文（仅显式指定，受控区使用）。
+        """
+        lvl = level if level in MANIFEST_LEVELS else self.manifest_level
+        # 统计口径与明细一致：任何档位都带完整计数
+        self.finalize()
+        data: Dict[str, Any] = {
             "filename": self.filename,
             "created_at": self.created_at,
-            "entities": [asdict(e) for e in self.entities],
-            "image_items": [asdict(i) for i in self.image_items],
-            "unresolved": [asdict(u) for u in self.unresolved],
-            "rejected": [asdict(r) for r in self.rejected],
-            "decisions": list(self.decisions),
+            # 清单密级随产物落盘，便于审计判断该文件是否含明文
+            "manifest_level": lvl,
+            # 清单密级等同原件（references/redaction_spec.md）
+            "classification": "SENSITIVE-EQUIVALENT",
             "stats": self.stats,
             "total_characters": self.total_characters,
             "redacted_characters": self.redacted_characters,
@@ -186,6 +255,69 @@ class RedactionManifest:
                 "items": [dict(d) for d in self.degradations],
             },
         }
+
+        if lvl == "summary":
+            # 仅统计档：连实体明细都不落盘
+            data["entities"] = []
+            data["image_items"] = []
+            data["unresolved"] = []
+            data["rejected"] = []
+            data["decisions"] = []
+            return data
+
+        if lvl == "full":
+            data["entities"] = [asdict(e) for e in self.entities]
+            data["image_items"] = [asdict(i) for i in self.image_items]
+            data["unresolved"] = [asdict(u) for u in self.unresolved]
+            data["rejected"] = [asdict(r) for r in self.rejected]
+            data["decisions"] = [dict(d) for d in self.decisions]
+            return data
+
+        # masked（默认）：原文遮罩 + 指纹；上下文只留指纹
+        entities = []
+        for e in self.entities:
+            d = asdict(e)
+            d["text"] = mask_value(e.text)
+            if e.evidence:
+                d["evidence"] = mask_context(e.evidence)
+            entities.append(d)
+        data["entities"] = entities
+
+        image_items = []
+        for i in self.image_items:
+            d = asdict(i)
+            d["text"] = mask_value(i.text)
+            image_items.append(d)
+        data["image_items"] = image_items
+
+        unresolved = []
+        for u in self.unresolved:
+            d = asdict(u)
+            d["text"] = mask_value(u.text)
+            d["context"] = mask_context(u.context)
+            unresolved.append(d)
+        data["unresolved"] = unresolved
+
+        rejected = []
+        for r in self.rejected:
+            d = asdict(r)
+            d["text"] = mask_value(r.text)
+            rejected.append(d)
+        data["rejected"] = rejected
+
+        decisions = []
+        for dec in self.decisions:
+            d = dict(dec)
+            if d.get("text"):
+                raw = str(d.get("text"))
+                d["text"] = mask_value(raw)
+                # 全长指纹：同一敏感值的多次裁决可精确关联，
+                # 且不泄露原文（8 位短指纹存在碰撞可能，长度不足时补齐）
+                d["text_sha256"] = hashlib.sha256(
+                    raw.encode("utf-8")).hexdigest()
+            decisions.append(d)
+        data["decisions"] = decisions
+        return data
 
     def to_markdown(self) -> str:
         """生成 Markdown 格式报告"""
@@ -252,7 +384,7 @@ class RedactionManifest:
                 f"|---|---------|---------|------|--------|------|",
             ])
             for i, e in enumerate(self.entities, 1):
-                mask = e.text[:4] + "****" if len(e.text) > 4 else "****"
+                mask = mask_value(e.text)
                 lines.append(
                     f"| {i} | `{mask}` | `{e.replacement}` | "
                     f"{e.category} | {e.confidence:.0%} | {e.source} |"
@@ -266,9 +398,9 @@ class RedactionManifest:
             ])
             for i, u in enumerate(self.unresolved, 1):
                 lines.append(
-                    f"**{i}.** `{u.text[:20]}{'...' if len(u.text)>20 else ''}`  "
+                    f"**{i}.** `{mask_value(u.text)}`  "
                     f"— {u.reason}  \n"
-                    f"   上下文：...{u.context[:50]}..."
+                    f"   上下文：{mask_context(u.context)}"
                 )
             lines.append("")
 
@@ -278,7 +410,7 @@ class RedactionManifest:
                 f"",
             ])
             for r in self.rejected:
-                lines.append(f"- ~~`{r.text[:20]}`~~ — {r.reject_reason}")
+                lines.append(f"- ~~`{mask_value(r.text)}`~~ — {r.reject_reason}")
             lines.append("")
 
         if self.decisions:
@@ -290,7 +422,7 @@ class RedactionManifest:
             ])
             for d in self.decisions:
                 lines.append(
-                    f"| `{d.get('text', '')}` | {d.get('decision', '')} "
+                    f"| `{mask_value(str(d.get('text', '')))}` | {d.get('decision', '')} "
                     f"| {d.get('confidence', '-')} | {d.get('channel', '-')} "
                     f"| {d.get('source', '-')} |"
                 )
@@ -312,12 +444,26 @@ class RedactionManifest:
             size /= 1024
         return f"{size:.1f} TB"
 
-    def save_json(self, path: str) -> None:
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(self.to_dict(), f, ensure_ascii=False, indent=2)
+    def save_json(self, path: str, level: Optional[str] = None) -> None:
+        """落盘清单 JSON。
+
+        【Issue #85】落盘权限强制 0600——清单密级等同原件，
+        不应与脱敏件同目录可被同机其他账户读取。
+        """
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(self.to_dict(level), f, ensure_ascii=False, indent=2)
+        try:
+            os.chmod(p, 0o600)
+        except OSError:
+            pass
 
     def save_markdown(self, path: str) -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             f.write(self.to_markdown())
+        try:
+            os.chmod(Path(path), 0o600)
+        except OSError:
+            pass

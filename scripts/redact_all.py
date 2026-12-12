@@ -397,12 +397,16 @@ def read_decision_records(path: str) -> list:
 def write_redaction_manifest(output_path: str, counts: dict = None,
                              decisions: list = None,
                              source_path: str = "",
-                             mode: str = "manual") -> str:
+                             mode: str = "manual",
+                             manifest_level: str = "") -> str:
     """写 manifest.json（+ manifest.md），把裁决记录一并归档。
 
     Issue #54 D1 要点：「裁决记录随 manifest.json 归档，满足合规留痕」。
     产出路径：`<输出文件>_manifest.json` / `<输出文件>_manifest.md`
     （与 pipeline.py 的 manifest_path 口径一致）。
+
+    Issue #85：清单默认 **masked** 档（原文遮罩 + 指纹），落盘权限 0600；
+    `manifest_level="full"` 才落明文（仅受控区）。
 
     返回：manifest.json 路径（失败返回空串）。
     """
@@ -413,7 +417,8 @@ def write_redaction_manifest(output_path: str, counts: dict = None,
         return ""
     try:
         out = Path(output_path)
-        m = RedactionManifest(filename=out.name)
+        m = RedactionManifest(filename=out.name,
+                              level=manifest_level or "masked")
         stats = {k: v for k, v in (counts or {}).items()
                  if isinstance(v, (int, float)) and not isinstance(v, bool)}
         m.set_stats(**stats)
