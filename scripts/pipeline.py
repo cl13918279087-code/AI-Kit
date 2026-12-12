@@ -516,6 +516,51 @@ def _process_image(input_path: str, output_path: str) -> Dict[str, Any]:
 # 批量处理主函数
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# 并发分档（Issue #94：并发无内存预算）
+# ---------------------------------------------------------------------------
+# 【为什么需要】
+#   批处理此前对所有文件使用同一个并行度（--workers，默认 5）。当一批文件
+#   都很大时，5 个进程各自持有一份完整文档 + 解析树 → 内存峰值 = 5 × 单文件
+#   开销，极易 OOM；而 OOM 后的失败状态在报告里只表现为"失败"，看不出
+#   是内存问题。
+#   现按文件大小分档：大文件单独限并发，超大文件串行处理。
+#   【注意】这是**并发**约束，不是**拒绝**——文件大小上限（拒绝整个文件）
+#   由 max_file_size 负责，两者职责不同。
+# ---------------------------------------------------------------------------
+
+#: 大文件阈值（字节）：超过即视为大文件
+LARGE_FILE_THRESHOLD = 50 * 1024 * 1024
+#: 超大文件阈值（字节）
+HUGE_FILE_THRESHOLD = 200 * 1024 * 1024
+
+
+def _tier_tasks_by_size(tasks, max_workers: int):
+    """按文件大小分档，返回 [(档名, 任务列表, 并行度)]。"""
+    small: list[tuple[str, str, str, bool]] = []
+    large: list[tuple[str, str, str, bool]] = []
+    huge: list[tuple[str, str, str, bool]] = []
+    for t in tasks:
+        try:
+            size = os.path.getsize(t[0])
+        except OSError:
+            size = 0
+        if size >= HUGE_FILE_THRESHOLD:
+            huge.append(t)
+        elif size >= LARGE_FILE_THRESHOLD:
+            large.append(t)
+        else:
+            small.append(t)
+    tiers = []
+    if small:
+        tiers.append(("小文件", small, max(1, max_workers)))
+    if large:
+        tiers.append(("大文件", large, max(1, min(2, max_workers))))
+    if huge:
+        tiers.append(("超大文件", huge, 1))
+    return tiers
+
+
 def batch_process(
     input_paths: List[str],
     output_dir: str,
@@ -588,38 +633,47 @@ def batch_process(
         logger.warning("没有需要处理的文件（全部为跳过或失败）")
         return results
 
-    logger.info(f"共 {len(tasks)} 个文件待处理，并行度: {max_workers}")
+    logger.info(f"共 {len(tasks)} 个文件待处理，最大并行度: {max_workers}")
 
-    with ProcessPoolExecutor(max_workers=max_workers) as executor:
-        futures = {executor.submit(process_single_file, t): t[0] for t in tasks}
+    # 【Issue #94】按文件大小分档限并发（大文件不与他人抢内存）
+    tiers = _tier_tasks_by_size(tasks, max_workers)
 
-        with tqdm(total=len(tasks), desc="脱敏进度", unit="文件",
-                  bar_format="{l_bar}{bar}| {n}/{total} [{elapsed}<{remaining}]") as pbar:
-            for future in as_completed(futures):
-                input_path = futures[future]
-                try:
-                    result = future.result()
-                except Exception as e:
-                    result = RedactResult(
-                        input_path=input_path,
-                        output_path="",
-                        status=STATUS_FAILED,
-                        error=f"子进程异常: {str(e)}",
-                    )
+    with tqdm(total=len(tasks), desc="脱敏进度", unit="文件",
+              bar_format="{l_bar}{bar}| {n}/{total} [{elapsed}<{remaining}]") as pbar:
+        for tier_name, tier_tasks, workers in tiers:
+            if not tier_tasks:
+                continue
+            logger.info(f"[并发分档] {tier_name}：{len(tier_tasks)} 个文件，"
+                        f"并行度 {workers}")
+            with ProcessPoolExecutor(max_workers=workers) as executor:
+                futures = {executor.submit(process_single_file, t): t[0]
+                           for t in tier_tasks}
 
-                results.append(result)
+                for future in as_completed(futures):
+                    input_path = futures[future]
+                    try:
+                        result = future.result()
+                    except Exception as e:
+                        result = RedactResult(
+                            input_path=input_path,
+                            output_path="",
+                            status=STATUS_FAILED,
+                            error=f"子进程异常: {str(e)}",
+                        )
 
-                if resume_state:
-                    if is_success_status(result.status):
-                        resume_state.mark_done(input_path, asdict(result))
-                    elif is_failed_status(result.status):
-                        resume_state.mark_failed(input_path, result.error)
+                    results.append(result)
+                    pbar.update(1)
 
-                # 更新进度条描述
+                    if resume_state:
+                        if is_success_status(result.status):
+                            resume_state.mark_done(input_path, asdict(result))
+                        elif is_failed_status(result.status):
+                            resume_state.mark_failed(input_path, result.error)
+
+                # 更新进度条描述（每档结束后刷新一次；进度增量在文件完成时累加）
                 done = sum(1 for r in results if is_success_status(r.status))
                 fail = sum(1 for r in results if is_failed_status(r.status))
                 pbar.set_postfix_str(f"✅{done} ❌{fail}", refresh=True)
-                pbar.update(1)
 
     return results
 
@@ -809,6 +863,9 @@ def main():
     parser.add_argument("-t", "--types",
                         help="文件类型，逗号分隔，如: word,excel,pdf,image,all（默认: all）")
     parser.add_argument("--workers", type=int, default=5, help="并行处理数量（默认: 5）")
+    parser.add_argument("--max-file-size", dest="max_file_size", default=None,
+                        help="输入文件大小上限（MB，支持 50 / 50MB / 1GB 写法；"
+                             "超限文件整体拒绝，不做部分处理；默认取 config 的 max_file_size）")
     parser.add_argument("--overwrite", action="store_true", help="覆盖已存在的输出文件")
     parser.add_argument("--resume", action="store_true", help="启用断点续传")
     parser.add_argument("--resume-state", default=None,
@@ -816,6 +873,13 @@ def main():
     parser.add_argument("-v", "--verbose", action="store_true", help="显示详细日志")
 
     args = parser.parse_args()
+
+    # 【Issue #94】文件大小上限：写入环境变量，使子进程（ProcessPoolExecutor）
+    # 继承同一上限——否则父进程限了、子进程不限，等于没限。
+    if args.max_file_size:
+        import zip_guard
+        os.environ[zip_guard.ENV_MAX_FILE_SIZE] = str(args.max_file_size)
+        print(f"[资源保护] 输入文件大小上限: {args.max_file_size}")
 
     if args.verbose:
         logging.getLogger().setLevel(logging.DEBUG)

@@ -34,6 +34,7 @@ from table_role_detector import process_ppt_slide_xml, collect_table_names
 from common_rules import inject_extra_names, clear_extra_names
 from workdir import work_dir
 import secure_tmp
+import zip_guard
 import degradation
 from html import unescape as _html_unescape
 from xml.sax.saxutils import escape as _xml_escape
@@ -81,7 +82,8 @@ def redact_pptx(input_path: str, output_path: str) -> dict:
     try:
         # ① 解压
         with zipfile.ZipFile(input_path, "r") as zf:
-            zf.extractall(tmp_dir)
+            # 【Issue #94】解压前资源保护体检（zip bomb 防护）
+            zip_guard.safe_extractall(zf, tmp_dir, config=zip_guard.current_config())
 
         # ② 处理幻灯片 XML（正文/文本框/形状）
         slides_dir = tmp_dir / "ppt" / "slides"
@@ -404,6 +406,8 @@ def redact_ppt(input_path: str, output_path: str = None,
               *, manifest_override: str = None,
               auto_gray: bool = False) -> dict:
     """自动根据扩展名分发处理，返回脱敏统计"""
+    # 【Issue #94】文件大小上限：超限**拒绝整个文件**（不做部分处理）
+    zip_guard.enforce_max_file_size(input_path)
     if output_path is None:
         # R-⑬（v1.3.7，Issue #13-①）：默认输出名统一走文件名脱敏
         stem = redact_filename_stem(Path(input_path).stem)

@@ -28,6 +28,7 @@ from common_rules import apply_redactions, set_agent_decisions_override, _get_sk
 import shutil
 import subprocess, platform
 import secure_tmp
+import zip_guard
 _tesseract_paths = [
     r"/opt/homebrew/bin/tesseract",
     r"/usr/bin/tesseract",
@@ -316,6 +317,8 @@ def redact_pdf(input_path: str, output_path: str = None,
              *, manifest_override: str = None,
              auto_gray: bool = False) -> dict:
     """自动检测 PDF 类型并执行相应脱敏策略"""
+    # 【Issue #94】文件大小上限：超限**拒绝整个文件**（不做部分处理）
+    zip_guard.enforce_max_file_size(input_path)
     if output_path is None:
         stem = Path(input_path).stem
         output_path = str(Path(input_path).with_name(f"{stem}_脱敏.pdf"))

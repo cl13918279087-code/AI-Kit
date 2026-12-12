@@ -23,29 +23,67 @@
     "replacement": {
       "type": "object",
       "description": "各类敏感值的脱敏占位符",
-      "required": ["ID_CARD", "MOBILE", "PHONE", "EMAIL", "NAME", "ORG", "DATE"],
+      "required": [
+        "ID_CARD",
+        "MOBILE",
+        "PHONE",
+        "EMAIL",
+        "NAME",
+        "ORG",
+        "DATE"
+      ],
       "properties": {
-        "ID_CARD": {"type": "string"},
-        "MOBILE": {"type": "string"},
-        "PHONE": {"type": "string"},
-        "EMAIL": {"type": "string"},
-        "NAME": {"type": "string"},
-        "ORG": {"type": "string"},
-        "DATE": {"type": "string"},
-        "BANK": {"type": "string"},
-        "LOCATION": {"type": "string"},
-        "IP": {"type": "string"},
-        "MAC": {"type": "string"}
+        "ID_CARD": {
+          "type": "string"
+        },
+        "MOBILE": {
+          "type": "string"
+        },
+        "PHONE": {
+          "type": "string"
+        },
+        "EMAIL": {
+          "type": "string"
+        },
+        "NAME": {
+          "type": "string"
+        },
+        "ORG": {
+          "type": "string"
+        },
+        "DATE": {
+          "type": "string"
+        },
+        "BANK": {
+          "type": "string"
+        },
+        "LOCATION": {
+          "type": "string"
+        },
+        "IP": {
+          "type": "string"
+        },
+        "MAC": {
+          "type": "string"
+        }
       }
     },
     "llm": {
       "type": "object",
       "description": "LLM 通道配置（默认关闭）",
-      "required": ["enabled"],
+      "required": [
+        "enabled"
+      ],
       "properties": {
-        "enabled": {"type": "boolean"},
-        "base_url": {"type": "string"},
-        "model": {"type": "string"}
+        "enabled": {
+          "type": "boolean"
+        },
+        "base_url": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        }
       }
     },
     "tokenizer": {
@@ -55,6 +93,14 @@
     "name_rule_mode": {
       "type": "string",
       "description": "姓名规则模式"
+    },
+    "max_file_size": {
+      "type": "number",
+      "description": "输入文件大小上限（MB）；0 = 不限制。超限文件整体拒绝，不做部分处理（Issue #94）"
+    },
+    "zip_guard": {
+      "type": "object",
+      "description": "压缩包资源保护阈值（zip bomb 防护，Issue #94）：max_entries 条目数 / max_entry_size 单条目字节 / max_total_size 总字节 / max_ratio 压缩比"
     }
   }
 }
