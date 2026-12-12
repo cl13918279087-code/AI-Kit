@@ -24,6 +24,7 @@ from typing import List, Optional, Dict, Any, Tuple
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, asdict, field
 from tqdm import tqdm
+import secure_tmp
 
 # ---------------------------------------------------------------------------
 # 日志配置
@@ -777,6 +778,18 @@ def _format_size(size: int) -> str:
 # ---------------------------------------------------------------------------
 
 def main():
+
+    # 【Issue #90】临时区与产物生命周期兜底：
+    #   umask 077（新文件默认 0600）+ atexit/SIGTERM/SIGINT 兜底清理
+    #   + 启动时回收「属主已死 / 超 24h」的历史残留临时目录。
+    secure_tmp.set_restrictive_umask(0o077)
+    secure_tmp.install_process_guards()
+    try:
+        _stale = secure_tmp.cleanup_stale_temp_dirs()
+        if _stale:
+            print(f"[清理] 已回收历史残留临时目录 {len(_stale)} 个")
+    except Exception as e:  # noqa: BLE001 — 清扫失败不得阻断处理
+        print(f"[警告] 历史残留清扫失败（不影响本次处理）：{e}", file=sys.stderr)
     import argparse
 
     parser = argparse.ArgumentParser(

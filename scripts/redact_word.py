@@ -37,6 +37,7 @@ from common_rules import apply_redactions, protect_iso_datetimes, restore_iso_da
 from common_rules import apply_redactions_xml_aware
 from entity_detector import build_llm_detector
 from workdir import work_dir
+import secure_tmp
 import degradation
 import run_context
 
@@ -88,7 +89,7 @@ def redact_docx(input_path: str, output_path: str, detector=None) -> dict:
     处理 .docx 文件：解压 → XML 遍历替换 → 重新打包。
     特点：完全保留 Word 所有内置样式、主题、宏、OLE 对象。
     """
-    tmp_dir = Path(tempfile.mkdtemp(prefix="redact_docx_"))
+    tmp_dir = secure_tmp.mkdtemp_secure("redact_docx_")
     counts = {}
     # R7：每次处理重置人工检查清单
     # 【Issue #86】改用会话级上下文（线程/任务级隔离），
@@ -169,6 +170,7 @@ def redact_docx(input_path: str, output_path: str, detector=None) -> dict:
         _repack_docx(tmp_dir, output_path)
 
     finally:
+        secure_tmp.unregister(tmp_dir)
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
     return counts
@@ -1582,7 +1584,7 @@ def _redact_ole_docx_inplace(ole_file: Path, pkg_data: bytes) -> None:
     try:
         # 解压 pkg_data 到临时目录
         import tempfile as _tempfile
-        _tmp = Path(_tempfile.mkdtemp(prefix="ole_docx_"))
+        _tmp = secure_tmp.mkdtemp_secure("ole_docx_")
         with _zf.ZipFile(io.BytesIO(pkg_data)) as zf:
             zf.extractall(_tmp)
 
@@ -1606,6 +1608,7 @@ def _redact_ole_docx_inplace(ole_file: Path, pkg_data: bytes) -> None:
                     zf.write(fp, str(fp.relative_to(_tmp)))
         ole_file.write_bytes(out_buf.getvalue())
 
+        secure_tmp.unregister(_tmp)
         shutil.rmtree(_tmp, ignore_errors=True)
     except Exception as e:
         _mark_manual_check(ole_file.name, f"嵌入docx递归脱敏失败: {e}")
@@ -1615,7 +1618,7 @@ def _redact_ole_zip_inplace(ole_file: Path, pkg_data: bytes) -> None:
     """对嵌入的通用 ZIP 内容（.xlsx/.pptx）原地执行脱敏后写回"""
     import io, zipfile, tempfile as _tempfile
     try:
-        _tmp = Path(_tempfile.mkdtemp(prefix="ole_zip_"))
+        _tmp = secure_tmp.mkdtemp_secure("ole_zip_")
         with zipfile.ZipFile(io.BytesIO(pkg_data)) as zf:
             zf.extractall(_tmp)
 
@@ -1911,7 +1914,7 @@ def redact_doc_to_docx(input_path: str, output_docx: str, detector=None) -> dict
     返回值额外含 `degraded_level`（None 表示未降级，取值为转换器名），
     上层据此提示人工复核——L3（antiword）会丢失格式与表格结构。
     """
-    tmp_dir = Path(tempfile.mkdtemp(prefix="doc_convert_"))
+    tmp_dir = secure_tmp.mkdtemp_secure("doc_convert_")
 
     try:
         converted = None
@@ -1965,6 +1968,7 @@ def redact_doc_to_docx(input_path: str, output_docx: str, detector=None) -> dict
                 )
         return result
     finally:
+        secure_tmp.unregister(tmp_dir)
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
@@ -2050,6 +2054,18 @@ def redact_word(input_path: str, output_path: str = None,
 
 
 def main():
+
+    # 【Issue #90】临时区与产物生命周期兜底：
+    #   umask 077（新文件默认 0600）+ atexit/SIGTERM/SIGINT 兜底清理
+    #   + 启动时回收「属主已死 / 超 24h」的历史残留临时目录。
+    secure_tmp.set_restrictive_umask(0o077)
+    secure_tmp.install_process_guards()
+    try:
+        _stale = secure_tmp.cleanup_stale_temp_dirs()
+        if _stale:
+            print(f"[清理] 已回收历史残留临时目录 {len(_stale)} 个")
+    except Exception as e:  # noqa: BLE001 — 清扫失败不得阻断处理
+        print(f"[警告] 历史残留清扫失败（不影响本次处理）：{e}", file=sys.stderr)
     if len(sys.argv) < 2:
         print("用法: python3 redact_word.py <输入文件.docx/.doc> [输出文件路径]")
         sys.exit(1)

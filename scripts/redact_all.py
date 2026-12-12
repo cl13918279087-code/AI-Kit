@@ -22,6 +22,15 @@ redact_all.py - 文档脱敏统一入口
 
   # 纯自动化（灰区自动遮盖，无人交互）
   python3 redact_all.py input.docx --auto-gray
+
+  # 【Issue #90】高敏场景：产出成功后覆写并删除原件（默认关闭，需显式请求）
+  python3 redact_all.py input.docx --shred-input
+
+【临时区与产物生命周期（Issue #90）】
+  · 临时目录一律 0700，并在 atexit / SIGTERM / SIGINT 时兜底清理；
+  · 进程启动时回收「属主进程已死」或「超 24h」的历史残留临时目录；
+  · 产出件与清单权限收敛到 0600（同机其他账户不可读）；
+  · 临时目录建议指向**加密卷**（doctor 会报出该风险）。
 """
 
 import sys
@@ -45,6 +54,7 @@ from workdir import (
 )
 import llm_egress
 import degradation
+import secure_tmp
 
 
 # ---------------------------------------------------------------------------
@@ -627,6 +637,13 @@ def redact_file(input_path: str, output_path: str = None,
 
     if residual_failed:
         return None
+
+    # 【Issue #90】产物权限收口：脱敏件同样是敏感资产，
+    # 默认 0644 意味着同机其他账户可读。统一收敛到 0600。
+    try:
+        secure_tmp.secure_file(output_path, 0o600)
+    except Exception:  # noqa: BLE001 — 权限收口失败不得影响主流程
+        pass
     return out
 
 
@@ -721,6 +738,23 @@ def main():
     _ALL_DEGRADATIONS = []
     _QUARANTINED_FILES = []
 
+    # ------------------------------------------------------------------
+    # 【Issue #90】临时区与产物生命周期兜底
+    #   ① umask 077 —— 本进程新建的文件默认 0600、目录默认 0700；
+    #   ② 进程兜底 —— atexit + SIGTERM/SIGINT 时清理临时区；
+    #   ③ 启动清扫 —— 回收「kill -9 / OOM / 断电」留下的历史残留目录
+    #      （属主进程已死 → 立即清理；超 24h 未更新 → 一并清理）。
+    # ------------------------------------------------------------------
+    secure_tmp.set_restrictive_umask(0o077)
+    secure_tmp.install_process_guards()
+    try:
+        _stale = secure_tmp.cleanup_stale_temp_dirs()
+        if _stale:
+            print(f"[清理] 已回收历史残留临时目录 {len(_stale)} 个"
+                  f"（属主进程已终止或已超期）")
+    except Exception as e:  # noqa: BLE001 — 清扫失败不得阻断正常流程
+        print(f"[警告] 历史残留清扫失败（不影响本次处理）：{e}", file=sys.stderr)
+
     if len(sys.argv) < 2:
         print_usage()
         sys.exit(1)
@@ -731,6 +765,7 @@ def main():
     detect_only = False
     agent_decisions = None
     auto_gray = False
+    shred_input = False
 
     args = sys.argv[1:]
     while args:
@@ -751,6 +786,9 @@ def main():
             agent_decisions = args.pop(0)
         elif arg == "--auto-gray":
             auto_gray = True
+        elif arg == "--shred-input":
+            # 【Issue #90】原件销毁：默认关闭，仅显式请求时启用
+            shred_input = True
         elif not arg.startswith("--"):
             files.append(arg)
 
@@ -777,6 +815,13 @@ def main():
             counts = redact_file(files[0], output, method, manifest_override=override_path)
             # 失败（counts is None）→ 不归档 manifest（避免留下「看似已处理」的伪留痕）
             if counts is not None:
+                # 【Issue #90】原件销毁（仅显式 --shred-input 时执行）
+                if shred_input:
+                    if secure_tmp.shred_file(files[0]):
+                        print(f"[销毁] 原件已覆写并删除：{files[0]}")
+                    else:
+                        print(f"[警告] 原件销毁失败：{files[0]}", file=sys.stderr)
+                        _LAST_FILE_FAILED = True
                 # Issue #54 D1：裁决记录随 manifest.json 归档（合规留痕）
                 write_redaction_manifest(
                     _resolve_output_path(files[0], output),
@@ -799,6 +844,15 @@ def main():
         counts = redact_file(files[0], output, method, auto_gray=auto_gray)
         # 失败（counts is None）→ 不归档 manifest（避免留下「看似已处理」的伪留痕）
         if counts is not None:
+            # 【Issue #90】原件销毁：仅在产物成功产出后执行，
+            # 且必须由 --shred-input 显式请求（误删原件不可逆）。
+            if shred_input:
+                if secure_tmp.shred_file(files[0]):
+                    print(f"[销毁] 原件已覆写并删除：{files[0]}")
+                else:
+                    print(f"[警告] 原件销毁失败（文件可能不存在或无权限）：{files[0]}",
+                          file=sys.stderr)
+                    _LAST_FILE_FAILED = True
             # Issue #54 D1：裁决记录随 manifest.json 归档（合规留痕）
             write_redaction_manifest(
                 _resolve_output_path(files[0], output),

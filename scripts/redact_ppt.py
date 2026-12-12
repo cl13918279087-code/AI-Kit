@@ -33,6 +33,7 @@ from common_rules import set_agent_decisions_override, _get_skip_texts
 from table_role_detector import process_ppt_slide_xml, collect_table_names
 from common_rules import inject_extra_names, clear_extra_names
 from workdir import work_dir
+import secure_tmp
 import degradation
 from html import unescape as _html_unescape
 from xml.sax.saxutils import escape as _xml_escape
@@ -74,7 +75,7 @@ def redact_pptx(input_path: str, output_path: str) -> dict:
     处理 .pptx 文件：python-pptx 处理主文本 + ZIP/XML 深层处理。
     策略：先解压修改 XML，再重新打包，完全绕开 python-pptx 保存的格式丢失问题。
     """
-    tmp_dir = Path(tempfile.mkdtemp(prefix="redact_pptx_"))
+    tmp_dir = secure_tmp.mkdtemp_secure("redact_pptx_")
     counts = {}
 
     try:
@@ -151,6 +152,7 @@ def redact_pptx(input_path: str, output_path: str) -> dict:
             clear_nc_doc_gram()  # Issue #52：清空文档级词频上下文
         except Exception:
             pass
+        secure_tmp.unregister(tmp_dir)
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
     return counts
@@ -352,7 +354,7 @@ def redact_ppt_to_pptx(input_path: str, output_pptx: str) -> dict:
     """将 .ppt 转换为 .pptx（使用 LibreOffice）后处理"""
     converter = _find_converter()
     if converter in ("soffice", "libreoffice"):
-        tmp_dir = Path(tempfile.mkdtemp(prefix="ppt_convert_"))
+        tmp_dir = secure_tmp.mkdtemp_secure("ppt_convert_")
         try:
             result = subprocess.run(
                 [
@@ -378,6 +380,7 @@ def redact_ppt_to_pptx(input_path: str, output_pptx: str) -> dict:
                 raise RuntimeError("no output file found")
             shutil.copy2(converted, output_pptx)
         finally:
+            secure_tmp.unregister(tmp_dir)
             shutil.rmtree(tmp_dir, ignore_errors=True)
     else:
         # 无转换工具时直接复制（无法处理内容）
@@ -436,6 +439,18 @@ def redact_ppt(input_path: str, output_path: str = None,
 
 
 def main():
+
+    # 【Issue #90】临时区与产物生命周期兜底：
+    #   umask 077（新文件默认 0600）+ atexit/SIGTERM/SIGINT 兜底清理
+    #   + 启动时回收「属主已死 / 超 24h」的历史残留临时目录。
+    secure_tmp.set_restrictive_umask(0o077)
+    secure_tmp.install_process_guards()
+    try:
+        _stale = secure_tmp.cleanup_stale_temp_dirs()
+        if _stale:
+            print(f"[清理] 已回收历史残留临时目录 {len(_stale)} 个")
+    except Exception as e:  # noqa: BLE001 — 清扫失败不得阻断处理
+        print(f"[警告] 历史残留清扫失败（不影响本次处理）：{e}", file=sys.stderr)
     if len(sys.argv) < 2:
         print("用法: python3 redact_ppt.py <输入文件.pptx/.ppt> [输出文件路径]")
         sys.exit(1)

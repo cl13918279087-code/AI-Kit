@@ -108,6 +108,7 @@ REQUIRED_FILES = [
     "scripts/common_rules.py",
     "scripts/entity_detector.py",
     "scripts/pipeline.py",
+    "scripts/secure_tmp.py",
     "references/redaction_rules.md",
     "references/redaction_spec.md",
 ]
@@ -468,6 +469,86 @@ def check_dev_paths(rep: Report) -> None:
 
 
 # ---------------------------------------------------------------------------
+# G. 临时区与数据生命周期（Issue #90）
+# ---------------------------------------------------------------------------
+
+def check_temp_area(rep: Report) -> None:
+    """临时区体检：可写性 / 权限 / 加密卷 / 历史残留。
+
+    【为什么要有这一项】
+    Issue #90 指出：脱敏链路把文档解包到系统临时目录，进程被 kill -9 /
+    OOM / 断电时 `finally` 不执行，明文会以「影子副本」形式留在磁盘上；
+    而终端共享、备份系统、EDR 采集都会把这些副本带走。内网部署时
+    「临时目录应指向加密卷」是硬要求，doctor 必须能报出该风险。
+    """
+    try:
+        import secure_tmp
+    except Exception as exc:  # noqa: BLE001 — 缺模块不得让自检崩溃
+        rep.add("G. 临时区与生命周期", "临时区体检模块", STATUS_WARN,
+                f"无法导入 secure_tmp：{exc}",
+                "分发包可能缺少 scripts/secure_tmp.py；临时区将失去兜底清理与权限收口")
+        return
+
+    info = secure_tmp.temp_area_report()
+
+    # ① 临时目录存在且可写
+    if not info["exists"]:
+        rep.add("G. 临时区与生命周期", "临时目录可写", STATUS_FAIL,
+                f"临时目录不存在：{info['temp_dir']}",
+                "脱敏过程无法解包中间产物；请检查 TMPDIR / 系统临时目录")
+    elif not info["writable"]:
+        rep.add("G. 临时区与生命周期", "临时目录可写", STATUS_FAIL,
+                f"临时目录不可写：{info['temp_dir']}",
+                "脱敏过程无法解包中间产物；请检查目录权限与磁盘配额")
+    else:
+        rep.add("G. 临时区与生命周期", "临时目录可写", STATUS_OK,
+                f"{info['temp_dir']}（权限 {info['mode']}）")
+
+    # ② 权限收口：临时目录不应宽于 0700
+    mode = info.get("mode")
+    try:
+        mode_bits = int(str(mode), 8) if mode else None
+    except (TypeError, ValueError):
+        mode_bits = None
+    if mode_bits is not None and (mode_bits & 0o077):
+        rep.add("G. 临时区与生命周期", "临时目录权限", STATUS_WARN,
+                f"临时目录权限 {mode} 宽于 0700",
+                "同机其他账户可读取中间产物（含未脱敏明文）；"
+                "建议 chmod 700 或将 TMPDIR 指向受控目录")
+    else:
+        rep.add("G. 临时区与生命周期", "临时目录权限", STATUS_OK,
+                f"{mode}（0700 或更严）")
+
+    # ③ 加密卷
+    if info["encrypted"]:
+        rep.add("G. 临时区与生命周期", "临时区加密", STATUS_OK,
+                info["encrypted_note"])
+    else:
+        rep.add("G. 临时区与生命周期", "临时区加密", STATUS_WARN,
+                info["encrypted_note"],
+                "建议将 TMPDIR 指向加密卷（FileVault / LUKS / 加密卷），"
+                "否则临时区明文在宿主机被读取时无法得到保护")
+
+    # ④ 历史残留（kill -9 / OOM / 断电遗留）
+    n_stale = info.get("stale_count", 0)
+    if n_stale:
+        sample = "；".join(
+            f"{d['path']}（{d['age_hours']}h/{d['state']}）"
+            for d in info.get("stale_dirs", [])[:3])
+        rep.add("G. 临时区与生命周期", "历史残留临时目录", STATUS_WARN,
+                f"{n_stale} 个残留目录：{sample}",
+                "上次进程异常终止（kill -9 / OOM / 断电）留下明文副本；"
+                "下次运行会自动回收，也可手动删除")
+    else:
+        rep.add("G. 临时区与生命周期", "历史残留临时目录", STATUS_OK, "无残留")
+
+    # ⑤ 产物权限策略
+    rep.add("G. 临时区与生命周期", "产物权限策略", STATUS_INFO,
+            "产出件与清单统一 0600；原件销毁需显式 --shred-input",
+            "高敏场景建议加 --shred-input，并在加密卷上执行")
+
+
+# ---------------------------------------------------------------------------
 # 报告输出
 # ---------------------------------------------------------------------------
 
@@ -530,6 +611,7 @@ def main() -> int:
     check_package_files(rep)
     check_endpoints(rep, args.base_url)
     check_dev_paths(rep)
+    check_temp_area(rep)
 
     if args.json:
         print(render_json(rep))

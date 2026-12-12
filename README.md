@@ -272,6 +272,47 @@ cd /opt/agent-skills/doc-redact && python3 scripts/doctor.py
 判定口径与出网守卫**同源**（`scripts/llm_egress.py`），可用
 `python3 scripts/endpoint_check.py --base-url <URL>` 独立校验。
 
+### 6. 临时目录与数据生命周期（Issue #90）
+
+脱敏过程会把文档**解包到临时目录**再处理——该目录在解包瞬间含有
+**尚未脱敏的明文**。内网部署必须按下表配置，否则等保/数据安全评估中
+「敏感数据临时存储未加密、无生命周期管理、权限过宽」是常见扣分项。
+
+| 项 | 默认行为 | 内网要求 |
+|---|---|---|
+| 临时目录位置 | 系统 `TMPDIR` | **指向加密卷**（FileVault / LUKS / 加密分区） |
+| 临时目录权限 | `0700` | 保持 |
+| 产出件 / 清单权限 | `0600` | 保持（同机其他账户不可读） |
+| 异常残留 | 启动时自动回收 | 保持（属主进程已死或超 24h 的目录） |
+| 原件销毁 | 默认**关闭** | 高敏场景显式加 `--shred-input` |
+
+配置加密临时目录（以 Linux LUKS 卷为例）：
+
+```bash
+# 1) 准备加密卷并挂载到受控路径
+sudo mkdir -p /mnt/secure_tmp && sudo mount /dev/mapper/secure /mnt/secure_tmp
+
+# 2) 指向该目录（务必 0700）
+export TMPDIR=/mnt/secure_tmp
+chmod 700 /mnt/secure_tmp
+
+# 3) 装载后自检会报出「临时区加密」一项的判定结果
+python3 scripts/doctor.py
+```
+
+`doctor.py` 的 **G. 临时区与生命周期** 组会报出四项：临时目录可写性、
+目录权限、是否加密卷、历史残留目录数。加密卷判定为 best-effort：
+Linux 读 `/proc/mounts` 的挂载选项，macOS 查 `diskutil info` 的 FileVault 状态，
+无法自动判定时给出手工确认提示（不误报为「已加密」）。
+
+进程被 `kill -9` / OOM / 断电时临时目录来不及删除——**下次启动会自动回收**
+（目录内记录了属主进程 PID，属主已死即判定为残留并清理）。
+
+```bash
+# 高敏场景：产出成功后覆写并删除原件（不可逆，需显式请求）
+python3 scripts/redact_all.py 机密文档.docx --output 脱敏件.docx --shred-input
+```
+
 ## OpenClaw Skill 使用
 
 将 `SKILL.md` 复制到 OpenClaw skills 目录，即可通过对话调用：
