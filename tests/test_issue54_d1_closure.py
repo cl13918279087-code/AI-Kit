@@ -158,8 +158,13 @@ def test_manifest_decisions_archived_and_readable(docx_file):
         assert path and os.path.exists(path)
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        assert data["decisions"][0]["text"] == "李强"
-        assert data["decisions"][0]["channel"] == "姓名规则"
+        # Issue #85：默认 masked 档，裁决原文不得明文落盘，
+        # 但须保留可审计字段（指纹 / 渠道 / 判定）。
+        dec = data["decisions"][0]
+        assert dec["text"] != "李强", "清单默认档不得落明文原文"
+        assert "李" in dec["text"] and "*" in dec["text"]
+        assert dec.get("text_sha256"), "缺原文指纹，审计无法关联"
+        assert dec["channel"] == "姓名规则"
         assert data["stats"]["decisions_count"] == 1
         # Markdown 报告也须含裁决记录章节
         md_path = path.replace("_manifest.json", "_manifest.md")
@@ -167,6 +172,26 @@ def test_manifest_decisions_archived_and_readable(docx_file):
         with open(md_path, encoding="utf-8") as f:
             md = f.read()
         assert "裁决记录" in md
+        assert "李强" not in md, "Markdown 报告回显裁决原文"
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_manifest_full_level_explicit_keeps_plaintext(docx_file):
+    """受控区显式指定 full 档时，裁决原文仍可读（兼容既有留痕口径）。"""
+    tmp = tempfile.mkdtemp(prefix="issue54_manifest_full_")
+    try:
+        out = os.path.join(tmp, "out.docx")
+        counts = redact_all.redact_file(docx_file, out)
+        decisions = [{"text": "李强", "decision": "redact",
+                      "confidence": 0.9, "channel": "姓名规则", "source": "regex"}]
+        path = redact_all.write_redaction_manifest(
+            out, counts=counts, decisions=decisions,
+            source_path=docx_file, manifest_level="full")
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        assert data["manifest_level"] == "full"
+        assert data["decisions"][0]["text"] == "李强"
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
