@@ -440,6 +440,11 @@ def _write_manifest(output_path: str, counts: dict, degradations: list,
             m.llm_masked_chars = rt["masked_chars"]
             m.llm_masked_spans = rt["masked_spans"]
             m.llm_egress_policy = rt["egress_policy"]
+            # 【Issue #87】出口审计字段（网络元数据，不含文档内容）
+            m.llm_egress_host = rt.get("egress_host", "")
+            m.llm_egress_resolved_ips = list(rt.get("egress_resolved_ips", []))
+            m.llm_egress_redirect_blocked = int(
+                rt.get("egress_redirect_blocked", 0))
         except Exception:
             pass
         json_path = str(out) + "_manifest.json"

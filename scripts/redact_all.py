@@ -82,6 +82,13 @@ def record_llm_runtime(detector=None) -> None:
     llm_egress.record_runtime(
         enabled=True,
         egress_policy=getattr(llm, "egress_reason", "") or "",
+        # 【Issue #87】出口审计：最终出口 host + 解析 IP 摘要 +
+        # 被拦截的重定向次数
+        egress_host=getattr(llm, "egress_host", "") or "",
+        egress_resolved_ips=list(
+            getattr(llm, "egress_resolved_ips", []) or []),
+        egress_redirect_blocked=int(
+            getattr(llm, "redirect_blocked", 0) or 0),
     )
 
 
@@ -434,6 +441,10 @@ def write_redaction_manifest(output_path: str, counts: dict = None,
         m.llm_masked_chars = rt["masked_chars"]
         m.llm_masked_spans = rt["masked_spans"]
         m.llm_egress_policy = rt["egress_policy"]
+        # 【Issue #87】出口审计字段（网络元数据，不含文档内容）
+        m.llm_egress_host = rt.get("egress_host", "")
+        m.llm_egress_resolved_ips = list(rt.get("egress_resolved_ips", []))
+        m.llm_egress_redirect_blocked = int(rt.get("egress_redirect_blocked", 0))
         # 【审计链 P0-3】降级事件随 manifest 归档（只有降级信息，无原文）
         m.add_degradations(degradation.get_degradations())
         json_path = str(out) + "_manifest.json"

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import requests
 
+import llm_egress
 from llm_egress import check_egress, describe_policy
 
 logger = logging.getLogger("llm_client")
@@ -69,6 +70,9 @@ class LLMClient:
         self.timeout = llm_cfg.get("timeout", 120)
         self.max_retries = llm_cfg.get("max_retries", 3)
         self.fallback_models = llm_cfg.get("fallback_models", [])
+        # 【Issue #87】DNS 解析后复核（防 DNS rebinding / 记录被改）
+        self.verify_dns = bool(llm_cfg.get("verify_dns", False))
+        self.strict_dns = bool(llm_cfg.get("strict_dns", False))
 
         # ---- 出网守卫 ----
         self.enabled = bool(llm_cfg.get("enabled", False))
@@ -80,9 +84,24 @@ class LLMClient:
             self.base_url,
             self.allowed_hosts,
             self.require_private_network,
+            verify_dns=self.verify_dns,
+            strict_dns=self.strict_dns,
         )
         self.egress_allowed = ok
         self.egress_reason = reason
+        # 【Issue #87】出口审计：解析 IP 列表摘要（只含网络元数据）
+        self.egress_host = llm_egress.normalize_host(self.base_url)
+        self.egress_resolved_ips: List[str] = []
+        # 【Issue #87】被拦截的重定向次数（出口审计）
+        self.redirect_blocked = 0
+        if ok and self.base_url:
+            try:
+                _ok2, _reason2, ips = llm_egress.resolve_and_verify(
+                    self.base_url, self.allowed_hosts,
+                    self.require_private_network, strict=self.strict_dns)
+                self.egress_resolved_ips = ips
+            except Exception:
+                self.egress_resolved_ips = []
         # 无 api_key 亦不可用（LLM 侧鉴权缺失）
         self.available = bool(self.enabled and ok and self.api_key)
         if not self.available:
@@ -143,15 +162,39 @@ class LLMClient:
 
         start = time.time()
         last_error = ""
+        # 【Issue #87】禁用环境代理（trust_env=False）：
+        # HTTPS_PROXY / HTTP_PROXY 等环境变量会把请求导向非预期出口，
+        # 而守卫与审计均不感知——代理是典型的出网绕过通道。
+        session = requests.Session()
+        session.trust_env = False
 
         for attempt in range(self.max_retries):
             try:
-                resp = requests.post(
+                resp = session.post(
                     url,
                     headers=self.headers,
                     json=payload,
                     timeout=self.timeout,
+                    # 【Issue #87】禁止自动跟随重定向：
+                    # requests 对 POST 默认 allow_redirects=True，
+                    # 服务端返回 302/307 时会**携带原请求体**请求新地址，
+                    # 内网网关一次 302 即可把原文送到公网端点。
+                    allow_redirects=False,
                 )
+                # 【Issue #87】3xx 一律视为出网策略违规（不跟随、不重试）
+                if 300 <= resp.status_code < 400:
+                    self.redirect_blocked += 1
+                    location = resp.headers.get("Location", "")
+                    last_error = (
+                        f"出网策略阻断：端点返回 {resp.status_code} 重定向"
+                        f"（Location={location[:120]}），已拒绝跟随"
+                    )
+                    logger.warning(last_error)
+                    return LLMResponse(
+                        content="",
+                        error=last_error,
+                        model=use_model,
+                    )
                 resp.raise_for_status()
                 data = resp.json()
 

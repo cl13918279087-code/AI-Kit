@@ -156,6 +156,10 @@ class RedactionManifest:
         self.llm_masked_chars = 0
         self.llm_masked_spans = 0
         self.llm_egress_policy = ""
+        # 【Issue #87】出口审计字段（网络元数据，不含文档内容）
+        self.llm_egress_host = ""
+        self.llm_egress_resolved_ips: List[str] = []
+        self.llm_egress_redirect_blocked = 0
         # ---- 降级事件（架构评审 P0-3：降级标记贯通审计链）----
         # 记录「有降级但产物仍成功」的失真风险，供审计追溯。
         # 只记组件名/级别/原因/复核提示，**不含任何文档原文**。
@@ -249,6 +253,11 @@ class RedactionManifest:
                 "masked_chars": int(self.llm_masked_chars),
                 "masked_spans": int(self.llm_masked_spans),
                 "egress_policy": self.llm_egress_policy,
+                # 【Issue #87】出口审计：最终出口 host + 解析 IP 摘要 +
+                # 被拦截的重定向次数（只含网络元数据，不含文档内容）
+                "egress_host": self.llm_egress_host,
+                "egress_resolved_ips": list(self.llm_egress_resolved_ips),
+                "egress_redirect_blocked": int(self.llm_egress_redirect_blocked),
             },
             "degradations": {
                 "count": len(self.degradations),
