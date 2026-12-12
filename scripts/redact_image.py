@@ -76,6 +76,7 @@ _TESSERACT_PATH = _detect_tesseract()
 # ---------------------------------------------------------------------------
 
 import re as _re
+import secure_tmp
 
 # 角色前缀词（支持：角色词/部门机构词/厂商简称）
 _ROLE_PREFIX_WORDS = (
@@ -1006,6 +1007,18 @@ def redact_image(input_path: str, output_path: str = None,
 # ---------------------------------------------------------------------------
 
 def main():
+
+    # 【Issue #90】临时区与产物生命周期兜底：
+    #   umask 077（新文件默认 0600）+ atexit/SIGTERM/SIGINT 兜底清理
+    #   + 启动时回收「属主已死 / 超 24h」的历史残留临时目录。
+    secure_tmp.set_restrictive_umask(0o077)
+    secure_tmp.install_process_guards()
+    try:
+        _stale = secure_tmp.cleanup_stale_temp_dirs()
+        if _stale:
+            print(f"[清理] 已回收历史残留临时目录 {len(_stale)} 个")
+    except Exception as e:  # noqa: BLE001 — 清扫失败不得阻断处理
+        print(f"[警告] 历史残留清扫失败（不影响本次处理）：{e}", file=sys.stderr)
     if len(sys.argv) < 2:
         print(
             "用法: python3 redact_image.py <输入图片> [输出路径] "

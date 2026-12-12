@@ -21,6 +21,7 @@ from common_rules import apply_redactions, apply_redactions_counted, REDACTION_L
 from common_rules import apply_redactions_xml_aware
 from table_role_detector import process_xlsx_sheet_xml, collect_table_names
 from common_rules import inject_extra_names, clear_extra_names
+import secure_tmp
 
 # ---------------------------------------------------------------------------
 # .xlsx 处理（OOXML / ZIP 格式）
@@ -28,7 +29,7 @@ from common_rules import inject_extra_names, clear_extra_names
 
 def redact_xlsx(input_path: str, output_path: str) -> dict:
     """处理 .xlsx 文件（直接操作 XML，保持格式不变）"""
-    tmp_dir = Path(tempfile.mkdtemp(prefix="redact_xlsx_"))
+    tmp_dir = secure_tmp.mkdtemp_secure("redact_xlsx_")
     counts = {}
 
     try:
@@ -86,6 +87,7 @@ def redact_xlsx(input_path: str, output_path: str) -> dict:
                     zf.write(fp, arcname)
     finally:
         clear_extra_names()  # D15：清空表格姓名收集，避免跨文档污染
+        secure_tmp.unregister(tmp_dir)
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
     return counts
@@ -268,6 +270,18 @@ def redact_excel(input_path: str, output_path: str = None,
 
 
 def main():
+
+    # 【Issue #90】临时区与产物生命周期兜底：
+    #   umask 077（新文件默认 0600）+ atexit/SIGTERM/SIGINT 兜底清理
+    #   + 启动时回收「属主已死 / 超 24h」的历史残留临时目录。
+    secure_tmp.set_restrictive_umask(0o077)
+    secure_tmp.install_process_guards()
+    try:
+        _stale = secure_tmp.cleanup_stale_temp_dirs()
+        if _stale:
+            print(f"[清理] 已回收历史残留临时目录 {len(_stale)} 个")
+    except Exception as e:  # noqa: BLE001 — 清扫失败不得阻断处理
+        print(f"[警告] 历史残留清扫失败（不影响本次处理）：{e}", file=sys.stderr)
     if len(sys.argv) < 2:
         print("用法: python3 redact_excel.py <输入文件.xlsx/.xls> [输出文件路径]")
         sys.exit(1)
