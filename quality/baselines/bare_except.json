@@ -1,0 +1,567 @@
+{
+  "entries": {
+    "scripts/bench_metrics.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 2,
+      "file": "scripts/bench_metrics.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 133,
+      "status": "legacy"
+    },
+    "scripts/build_info.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 1,
+      "file": "scripts/build_info.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 87,
+      "status": "legacy"
+    },
+    "scripts/build_package.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 2,
+      "file": "scripts/build_package.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 378,
+      "status": "legacy"
+    },
+    "scripts/common_rules.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 8,
+      "file": "scripts/common_rules.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 97,
+      "status": "legacy"
+    },
+    "scripts/compare_with_standard.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 5,
+      "file": "scripts/compare_with_standard.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 161,
+      "status": "legacy"
+    },
+    "scripts/decision_mining.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 3,
+      "file": "scripts/decision_mining.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 48,
+      "status": "legacy"
+    },
+    "scripts/doc_ole_text.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 2,
+      "file": "scripts/doc_ole_text.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 95,
+      "status": "legacy"
+    },
+    "scripts/doctor.py|<module>|except Exception as exc:": {
+      "code": "except Exception as exc:",
+      "count": 4,
+      "file": "scripts/doctor.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 188,
+      "status": "legacy"
+    },
+    "scripts/doctor.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 6,
+      "file": "scripts/doctor.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 201,
+      "status": "legacy"
+    },
+    "scripts/endpoint_check.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 1,
+      "file": "scripts/endpoint_check.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 85,
+      "status": "legacy"
+    },
+    "scripts/entity_detector.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 2,
+      "file": "scripts/entity_detector.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 380,
+      "status": "legacy"
+    },
+    "scripts/entity_detector.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 2,
+      "file": "scripts/entity_detector.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 518,
+      "status": "legacy"
+    },
+    "scripts/gen_requirements_lock.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 6,
+      "file": "scripts/gen_requirements_lock.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 48,
+      "status": "legacy"
+    },
+    "scripts/keep_audit.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 7,
+      "file": "scripts/keep_audit.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 92,
+      "status": "legacy"
+    },
+    "scripts/llm_client.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 2,
+      "file": "scripts/llm_client.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 224,
+      "status": "legacy"
+    },
+    "scripts/llm_client.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 1,
+      "file": "scripts/llm_client.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 103,
+      "status": "legacy"
+    },
+    "scripts/llm_egress.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 4,
+      "file": "scripts/llm_egress.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 67,
+      "status": "legacy"
+    },
+    "scripts/manifest.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 1,
+      "file": "scripts/manifest.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 155,
+      "status": "legacy"
+    },
+    "scripts/mine_guard_words.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 4,
+      "file": "scripts/mine_guard_words.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 72,
+      "status": "legacy"
+    },
+    "scripts/name_region_detector.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 5,
+      "file": "scripts/name_region_detector.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 66,
+      "status": "legacy"
+    },
+    "scripts/pipeline.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 5,
+      "file": "scripts/pipeline.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 359,
+      "status": "legacy"
+    },
+    "scripts/pipeline.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 8,
+      "file": "scripts/pipeline.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 54,
+      "status": "legacy"
+    },
+    "scripts/quality_validator.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 3,
+      "file": "scripts/quality_validator.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 150,
+      "status": "legacy"
+    },
+    "scripts/quality_validator.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 1,
+      "file": "scripts/quality_validator.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 379,
+      "status": "legacy"
+    },
+    "scripts/r4_name_scoring.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 1,
+      "file": "scripts/r4_name_scoring.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 442,
+      "status": "legacy"
+    },
+    "scripts/redact_all.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 6,
+      "file": "scripts/redact_all.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 171,
+      "status": "legacy"
+    },
+    "scripts/redact_all.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 5,
+      "file": "scripts/redact_all.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 168,
+      "status": "legacy"
+    },
+    "scripts/redact_excel.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 3,
+      "file": "scripts/redact_excel.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 147,
+      "status": "legacy"
+    },
+    "scripts/redact_excel.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 2,
+      "file": "scripts/redact_excel.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 204,
+      "status": "legacy"
+    },
+    "scripts/redact_image.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 2,
+      "file": "scripts/redact_image.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 1020,
+      "status": "legacy"
+    },
+    "scripts/redact_image.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 4,
+      "file": "scripts/redact_image.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 55,
+      "status": "legacy"
+    },
+    "scripts/redact_iterative_compare.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 4,
+      "file": "scripts/redact_iterative_compare.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 95,
+      "status": "legacy"
+    },
+    "scripts/redact_iterative_compare.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 2,
+      "file": "scripts/redact_iterative_compare.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 172,
+      "status": "legacy"
+    },
+    "scripts/redact_iterative_compare.py|<module>|except:": {
+      "code": "except:",
+      "count": 1,
+      "file": "scripts/redact_iterative_compare.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "bare",
+      "line": 199,
+      "status": "legacy"
+    },
+    "scripts/redact_iterative_v2.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 6,
+      "file": "scripts/redact_iterative_v2.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 108,
+      "status": "legacy"
+    },
+    "scripts/redact_iterative_v2.py|<module>|except:": {
+      "code": "except:",
+      "count": 3,
+      "file": "scripts/redact_iterative_v2.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "bare",
+      "line": 200,
+      "status": "legacy"
+    },
+    "scripts/redact_pdf.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 1,
+      "file": "scripts/redact_pdf.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 355,
+      "status": "legacy"
+    },
+    "scripts/redact_pdf.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 3,
+      "file": "scripts/redact_pdf.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 43,
+      "status": "legacy"
+    },
+    "scripts/redact_ppt.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 4,
+      "file": "scripts/redact_ppt.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 198,
+      "status": "legacy"
+    },
+    "scripts/redact_ppt.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 2,
+      "file": "scripts/redact_ppt.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 106,
+      "status": "legacy"
+    },
+    "scripts/redact_word.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 13,
+      "file": "scripts/redact_word.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 553,
+      "status": "legacy"
+    },
+    "scripts/redact_word.py|<module>|except Exception as exc:": {
+      "code": "except Exception as exc:",
+      "count": 3,
+      "file": "scripts/redact_word.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 1891,
+      "status": "legacy"
+    },
+    "scripts/redact_word.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 10,
+      "file": "scripts/redact_word.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 532,
+      "status": "legacy"
+    },
+    "scripts/redaction_engine.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 3,
+      "file": "scripts/redaction_engine.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 268,
+      "status": "legacy"
+    },
+    "scripts/residual_audit.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 6,
+      "file": "scripts/residual_audit.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 97,
+      "status": "legacy"
+    },
+    "scripts/residual_gate.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 4,
+      "file": "scripts/residual_gate.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 81,
+      "status": "legacy"
+    },
+    "scripts/scan_repo_pii.py|<module>|except Exception as exc:": {
+      "code": "except Exception as exc:",
+      "count": 1,
+      "file": "scripts/scan_repo_pii.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 170,
+      "status": "legacy"
+    },
+    "scripts/scan_repo_pii.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 1,
+      "file": "scripts/scan_repo_pii.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 97,
+      "status": "legacy"
+    },
+    "scripts/secure_tmp.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 3,
+      "file": "scripts/secure_tmp.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 386,
+      "status": "legacy"
+    },
+    "scripts/table_role_detector.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 15,
+      "file": "scripts/table_role_detector.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 50,
+      "status": "legacy"
+    },
+    "scripts/test_common_rules.py|<module>|except Exception as e:": {
+      "code": "except Exception as e:",
+      "count": 1,
+      "file": "scripts/test_common_rules.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 962,
+      "status": "legacy"
+    },
+    "scripts/test_common_rules.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 2,
+      "file": "scripts/test_common_rules.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 130,
+      "status": "legacy"
+    },
+    "scripts/verify_release.py|<module>|except Exception as exc:": {
+      "code": "except Exception as exc:",
+      "count": 3,
+      "file": "scripts/verify_release.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 225,
+      "status": "legacy"
+    },
+    "tests/test_issue93_quality_gate.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 1,
+      "file": "tests/test_issue93_quality_gate.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 376,
+      "status": "legacy"
+    },
+    "tests/test_skill_full_validation.py|<module>|except Exception:": {
+      "code": "except Exception:",
+      "count": 3,
+      "file": "tests/test_skill_full_validation.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 122,
+      "status": "legacy"
+    },
+    "tests/test_xml_structure_preservation.py|<module>|except Exception as exc:": {
+      "code": "except Exception as exc:",
+      "count": 1,
+      "file": "tests/test_xml_structure_preservation.py",
+      "func": "<module>",
+      "justification": "存量代码（Issue #93 立项前既有），按 ratchet 豁免，新增同类写法将被 CI 拒绝",
+      "kind": "Exception",
+      "line": 154,
+      "status": "legacy"
+    }
+  },
+  "generator": "scripts/tools/quality_gate.py bare-except --update",
+  "total": 204,
+  "version": 1
+}
