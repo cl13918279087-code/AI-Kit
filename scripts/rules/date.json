@@ -1,0 +1,8 @@
+{
+  "replacement": {
+    "DATE": "YYYY/MM/DD",
+    "DATE_CHINESE": "YYYY年MM月DD日",
+    "DATE_CHINESE_MONTH": "YYYY年MM月",
+    "DATE_SHORT": "MM/DD"
+  }
+}

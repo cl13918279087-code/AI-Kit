@@ -416,6 +416,46 @@ python3 scripts/redact_all.py input.docx --output ./output --manifest-level full
 
 > `full` 档会打印 `[密级] 清单将落明文原文（full 档）` 提示；非法取值直接以退出码 1 终止。
 
+### 规则追溯与配置拆分（Issue #92）
+
+每份清单都携带**追溯三元组**，回答"这份报告是谁、用哪版规则、什么配置产出的"：
+
+```json
+"ruleset_version": "1.6.0",
+"config_sha256": "（64 位配置指纹）",
+"git_commit": "（产出该报告的提交 SHA）"
+```
+
+- `ruleset_version` —— 写在 `scripts/config.json` 顶层，规则行为变更时递增；
+- `config_sha256` —— **合并后**配置的规范化 sha256（键排序后计算，
+  与文件拆分方式无关），同一份配置在任何机器上恒定；
+- `git_commit` —— 优先取包内 `BUILD_INFO.json`（构建期注入），
+  其次环境变量 `AIKIT_BUILD_COMMIT`，再次开发态 `git rev-parse HEAD`。
+
+配置按**规则域**拆分到 `scripts/rules/`，`config.json` 只留通用配置：
+
+| 规则域文件 | 内容 |
+|------------|------|
+| `scripts/rules/name.json` | 姓名类：百家姓 / 名字池 / 全量名单 / 频率闸门 / 整词豁免表 |
+| `scripts/rules/id_card.json` | 证件类：身份证等标识占位符 |
+| `scripts/rules/contact.json` | 联系类：手机 / 固话 / 邮箱 / IP / MAC |
+| `scripts/rules/organization.json` | 机构类：机构后缀 / 机构名规则 / 地名规则 / 银行名单 |
+| `scripts/rules/date.json` | 日期类：日期占位符与格式族 |
+
+加载时由 `scripts/config_loader.py` 合并（`config.json` 为基础，`rules/` 覆盖），
+并按 `scripts/config_schema.json` 校验——**非法配置在启动阶段即失败**，
+不会拖到某份文档跑批时才暴露：
+
+```bash
+# 配置自查与追溯三元组
+python3 scripts/config_loader.py --check
+python3 scripts/config_loader.py --fingerprint
+```
+
+> `config.json` 顶层现含 `schema_version`（配置结构版本）与 `ruleset_version`
+> （规则集语义版本）。**规则文件变更必须同时改 CHANGELOG** —— CI 的
+> `ruleset` 作业会强制这一点，否则追溯字段只对"记得写 changelog 的人"成立。
+
 ## 退出码与降级产物
 
 「降级但产物仍生成」是典型的**静默失真**（如 `.doc` 经备用转换器转换后表格结构丢失）。

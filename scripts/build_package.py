@@ -33,6 +33,7 @@ import platform
 import re
 import shutil
 import sys
+import time
 import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -58,6 +59,15 @@ REQUIRED_INCLUDE = [
     #   验签 + 校验 sha256 + 校验 lock 一致性，不通过不装载。
     "scripts/verify_release.py",
     "scripts/config.json",
+    # 【Issue #92】规则域配置随包分发 + 配置加载器 / 追溯模块
+    "scripts/rules/name.json",
+    "scripts/rules/id_card.json",
+    "scripts/rules/contact.json",
+    "scripts/rules/organization.json",
+    "scripts/rules/date.json",
+    "scripts/config_loader.py",
+    "scripts/config_schema.json",
+    "scripts/build_info.py",
     "scripts/common_rules.py",
     "scripts/entity_detector.py",
     "scripts/degradation.py",
@@ -318,6 +328,10 @@ DEV_LOCK_FILE = "requirements-dev.lock.txt"
 
 #: 包内 manifest 条目名（Issue #91）——ASCII，与包内路径口径一致
 MANIFEST_ENTRY = "manifest.json"
+
+#: 【Issue #92】构建信息条目（包内根目录）：git commit / 规则版本 / 配置指纹。
+#: 运行期由 scripts/build_info.py 读取——清单据此可唯一定位到产出它的构建。
+BUILD_INFO_ENTRY = "BUILD_INFO.json"
 
 
 def _sha256_of(path: Path) -> str:
@@ -955,6 +969,21 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
         #   自我引用），其余字段与包外一致。
         _zip_write(zf, MANIFEST_ENTRY,
                    json.dumps(manifest, ensure_ascii=False,
+                              indent=2).encode("utf-8"))
+        # 【Issue #92】构建信息注入包内：git commit / 规则版本 / 配置指纹。
+        # 运行期 build_info.py 优先读它——清单据此可唯一定位到产出它的构建，
+        # 满足「任一新产出的 manifest 可唯一定位到 config 哈希与 git commit」。
+        try:
+            import build_info as _bi
+            _binfo = _bi.build_info(refresh=True)
+        except Exception:  # noqa: BLE001 —— 构建信息缺失不阻断打包
+            _binfo = {"git_commit": "unknown", "ruleset_version": "unknown",
+                      "config_sha256": "unknown", "schema_version": "unknown",
+                      "build_time": "", "package_version": ""}
+        _binfo["build_time"] = _binfo.get("build_time") or time.strftime(
+            "%Y-%m-%d %H:%M:%S")
+        _zip_write(zf, BUILD_INFO_ENTRY,
+                   json.dumps(_binfo, ensure_ascii=False,
                               indent=2).encode("utf-8"))
 
     # SHA256
