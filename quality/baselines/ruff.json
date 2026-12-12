@@ -1,0 +1,2239 @@
+{
+  "entries": {
+    "scripts/bench_metrics.py|UP006|": {
+      "code": "UP006",
+      "count": 21,
+      "file": "scripts/bench_metrics.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/bench_metrics.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/bench_metrics.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/bench_metrics.py|UP045|": {
+      "code": "UP045",
+      "count": 7,
+      "file": "scripts/bench_metrics.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/build_info.py|F401|": {
+      "code": "F401",
+      "count": 1,
+      "file": "scripts/build_info.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/build_info.py|UP006|": {
+      "code": "UP006",
+      "count": 5,
+      "file": "scripts/build_info.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/build_info.py|UP015|": {
+      "code": "UP015",
+      "count": 1,
+      "file": "scripts/build_info.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/build_info.py|UP035|": {
+      "code": "UP035",
+      "count": 1,
+      "file": "scripts/build_info.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/build_info.py|UP045|": {
+      "code": "UP045",
+      "count": 1,
+      "file": "scripts/build_info.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/build_package.py|F401|": {
+      "code": "F401",
+      "count": 2,
+      "file": "scripts/build_package.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/build_package.py|UP006|": {
+      "code": "UP006",
+      "count": 32,
+      "file": "scripts/build_package.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/build_package.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/build_package.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/build_package.py|UP045|": {
+      "code": "UP045",
+      "count": 4,
+      "file": "scripts/build_package.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|B007|": {
+      "code": "B007",
+      "count": 4,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|B023|": {
+      "code": "B023",
+      "count": 5,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|B033|": {
+      "code": "B033",
+      "count": 36,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|B904|": {
+      "code": "B904",
+      "count": 1,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|B905|": {
+      "code": "B905",
+      "count": 1,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|E731|": {
+      "code": "E731",
+      "count": 7,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|F401|": {
+      "code": "F401",
+      "count": 2,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|F541|": {
+      "code": "F541",
+      "count": 4,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|F821|": {
+      "code": "F821",
+      "count": 2,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|F841|": {
+      "code": "F841",
+      "count": 1,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|S110|": {
+      "code": "S110",
+      "count": 1,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|S112|": {
+      "code": "S112",
+      "count": 3,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|UP006|": {
+      "code": "UP006",
+      "count": 220,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|UP037|": {
+      "code": "UP037",
+      "count": 1,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|UP045|": {
+      "code": "UP045",
+      "count": 70,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/common_rules.py|W291|": {
+      "code": "W291",
+      "count": 1,
+      "file": "scripts/common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/compare_with_standard.py|F841|": {
+      "code": "F841",
+      "count": 1,
+      "file": "scripts/compare_with_standard.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/compare_with_standard.py|S110|": {
+      "code": "S110",
+      "count": 1,
+      "file": "scripts/compare_with_standard.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/compare_with_standard.py|UP006|": {
+      "code": "UP006",
+      "count": 36,
+      "file": "scripts/compare_with_standard.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/compare_with_standard.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "scripts/compare_with_standard.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/compare_with_standard.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/compare_with_standard.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/compare_with_standard.py|UP045|": {
+      "code": "UP045",
+      "count": 1,
+      "file": "scripts/compare_with_standard.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/config_loader.py|UP006|": {
+      "code": "UP006",
+      "count": 18,
+      "file": "scripts/config_loader.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/config_loader.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/config_loader.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/config_loader.py|UP045|": {
+      "code": "UP045",
+      "count": 4,
+      "file": "scripts/config_loader.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/decision_mining.py|F401|": {
+      "code": "F401",
+      "count": 2,
+      "file": "scripts/decision_mining.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/decision_mining.py|S110|": {
+      "code": "S110",
+      "count": 1,
+      "file": "scripts/decision_mining.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/decision_mining.py|UP006|": {
+      "code": "UP006",
+      "count": 12,
+      "file": "scripts/decision_mining.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/decision_mining.py|UP035|": {
+      "code": "UP035",
+      "count": 4,
+      "file": "scripts/decision_mining.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/decision_mining.py|UP045|": {
+      "code": "UP045",
+      "count": 1,
+      "file": "scripts/decision_mining.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/degradation.py|UP006|": {
+      "code": "UP006",
+      "count": 13,
+      "file": "scripts/degradation.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/degradation.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/degradation.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/degradation.py|UP045|": {
+      "code": "UP045",
+      "count": 4,
+      "file": "scripts/degradation.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/doc_ole_text.py|S110|": {
+      "code": "S110",
+      "count": 1,
+      "file": "scripts/doc_ole_text.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/doc_ole_text.py|UP006|": {
+      "code": "UP006",
+      "count": 7,
+      "file": "scripts/doc_ole_text.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/doc_ole_text.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "scripts/doc_ole_text.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/doc_ole_text.py|UP031|": {
+      "code": "UP031",
+      "count": 1,
+      "file": "scripts/doc_ole_text.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/doc_ole_text.py|UP035|": {
+      "code": "UP035",
+      "count": 1,
+      "file": "scripts/doc_ole_text.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/doc_ole_text.py|UP045|": {
+      "code": "UP045",
+      "count": 2,
+      "file": "scripts/doc_ole_text.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/doctor.py|F401|": {
+      "code": "F401",
+      "count": 3,
+      "file": "scripts/doctor.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/doctor.py|S110|": {
+      "code": "S110",
+      "count": 1,
+      "file": "scripts/doctor.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/doctor.py|S112|": {
+      "code": "S112",
+      "count": 1,
+      "file": "scripts/doctor.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/doctor.py|UP006|": {
+      "code": "UP006",
+      "count": 14,
+      "file": "scripts/doctor.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/doctor.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/doctor.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/endpoint_check.py|F401|": {
+      "code": "F401",
+      "count": 1,
+      "file": "scripts/endpoint_check.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/endpoint_check.py|UP006|": {
+      "code": "UP006",
+      "count": 6,
+      "file": "scripts/endpoint_check.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/endpoint_check.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/endpoint_check.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/endpoint_check.py|UP045|": {
+      "code": "UP045",
+      "count": 1,
+      "file": "scripts/endpoint_check.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/entity_detector.py|B007|": {
+      "code": "B007",
+      "count": 1,
+      "file": "scripts/entity_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/entity_detector.py|B033|": {
+      "code": "B033",
+      "count": 1,
+      "file": "scripts/entity_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/entity_detector.py|E401|": {
+      "code": "E401",
+      "count": 1,
+      "file": "scripts/entity_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/entity_detector.py|F401|": {
+      "code": "F401",
+      "count": 3,
+      "file": "scripts/entity_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/entity_detector.py|F541|": {
+      "code": "F541",
+      "count": 1,
+      "file": "scripts/entity_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/entity_detector.py|F841|": {
+      "code": "F841",
+      "count": 3,
+      "file": "scripts/entity_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/entity_detector.py|S110|": {
+      "code": "S110",
+      "count": 2,
+      "file": "scripts/entity_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/entity_detector.py|UP006|": {
+      "code": "UP006",
+      "count": 16,
+      "file": "scripts/entity_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/entity_detector.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/entity_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/entity_detector.py|UP037|": {
+      "code": "UP037",
+      "count": 1,
+      "file": "scripts/entity_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/entity_detector.py|UP045|": {
+      "code": "UP045",
+      "count": 3,
+      "file": "scripts/entity_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/gen_requirements_lock.py|F401|": {
+      "code": "F401",
+      "count": 1,
+      "file": "scripts/gen_requirements_lock.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/gen_requirements_lock.py|S112|": {
+      "code": "S112",
+      "count": 1,
+      "file": "scripts/gen_requirements_lock.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/gen_requirements_lock.py|S310|": {
+      "code": "S310",
+      "count": 2,
+      "file": "scripts/gen_requirements_lock.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/gen_requirements_lock.py|UP006|": {
+      "code": "UP006",
+      "count": 30,
+      "file": "scripts/gen_requirements_lock.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/gen_requirements_lock.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/gen_requirements_lock.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/gen_requirements_lock.py|UP045|": {
+      "code": "UP045",
+      "count": 6,
+      "file": "scripts/gen_requirements_lock.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/gen_sbom.py|F401|": {
+      "code": "F401",
+      "count": 2,
+      "file": "scripts/gen_sbom.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/gen_sbom.py|UP006|": {
+      "code": "UP006",
+      "count": 5,
+      "file": "scripts/gen_sbom.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/gen_sbom.py|UP017|": {
+      "code": "UP017",
+      "count": 1,
+      "file": "scripts/gen_sbom.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/gen_sbom.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/gen_sbom.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/gen_sbom.py|UP045|": {
+      "code": "UP045",
+      "count": 3,
+      "file": "scripts/gen_sbom.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/keep_audit.py|B007|": {
+      "code": "B007",
+      "count": 2,
+      "file": "scripts/keep_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/keep_audit.py|B033|": {
+      "code": "B033",
+      "count": 3,
+      "file": "scripts/keep_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/keep_audit.py|F401|": {
+      "code": "F401",
+      "count": 1,
+      "file": "scripts/keep_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/keep_audit.py|S110|": {
+      "code": "S110",
+      "count": 6,
+      "file": "scripts/keep_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/keep_audit.py|S112|": {
+      "code": "S112",
+      "count": 1,
+      "file": "scripts/keep_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/keep_audit.py|S314|": {
+      "code": "S314",
+      "count": 3,
+      "file": "scripts/keep_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/keep_audit.py|UP006|": {
+      "code": "UP006",
+      "count": 18,
+      "file": "scripts/keep_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/keep_audit.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/keep_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/keep_audit.py|UP037|": {
+      "code": "UP037",
+      "count": 2,
+      "file": "scripts/keep_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/llm_client.py|B904|": {
+      "code": "B904",
+      "count": 1,
+      "file": "scripts/llm_client.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/llm_client.py|UP006|": {
+      "code": "UP006",
+      "count": 7,
+      "file": "scripts/llm_client.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/llm_client.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/llm_client.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/llm_client.py|UP045|": {
+      "code": "UP045",
+      "count": 4,
+      "file": "scripts/llm_client.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/llm_egress.py|S112|": {
+      "code": "S112",
+      "count": 1,
+      "file": "scripts/llm_egress.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/llm_egress.py|UP006|": {
+      "code": "UP006",
+      "count": 12,
+      "file": "scripts/llm_egress.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/llm_egress.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/llm_egress.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/llm_egress.py|UP045|": {
+      "code": "UP045",
+      "count": 4,
+      "file": "scripts/llm_egress.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/manifest.py|B007|": {
+      "code": "B007",
+      "count": 1,
+      "file": "scripts/manifest.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/manifest.py|F401|": {
+      "code": "F401",
+      "count": 1,
+      "file": "scripts/manifest.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/manifest.py|F541|": {
+      "code": "F541",
+      "count": 33,
+      "file": "scripts/manifest.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/manifest.py|S110|": {
+      "code": "S110",
+      "count": 1,
+      "file": "scripts/manifest.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/manifest.py|UP006|": {
+      "code": "UP006",
+      "count": 15,
+      "file": "scripts/manifest.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/manifest.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/manifest.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/manifest.py|UP045|": {
+      "code": "UP045",
+      "count": 14,
+      "file": "scripts/manifest.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/mine_guard_words.py|B007|": {
+      "code": "B007",
+      "count": 9,
+      "file": "scripts/mine_guard_words.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/mine_guard_words.py|B905|": {
+      "code": "B905",
+      "count": 1,
+      "file": "scripts/mine_guard_words.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/mine_guard_words.py|UP031|": {
+      "code": "UP031",
+      "count": 1,
+      "file": "scripts/mine_guard_words.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/name_region_detector.py|F401|": {
+      "code": "F401",
+      "count": 1,
+      "file": "scripts/name_region_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/name_region_detector.py|F821|": {
+      "code": "F821",
+      "count": 1,
+      "file": "scripts/name_region_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/name_region_detector.py|F841|": {
+      "code": "F841",
+      "count": 2,
+      "file": "scripts/name_region_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/name_region_detector.py|S105|": {
+      "code": "S105",
+      "count": 1,
+      "file": "scripts/name_region_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/name_region_detector.py|UP006|": {
+      "code": "UP006",
+      "count": 70,
+      "file": "scripts/name_region_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/name_region_detector.py|UP035|": {
+      "code": "UP035",
+      "count": 5,
+      "file": "scripts/name_region_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/name_region_detector.py|UP045|": {
+      "code": "UP045",
+      "count": 9,
+      "file": "scripts/name_region_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/pipeline.py|F401|": {
+      "code": "F401",
+      "count": 4,
+      "file": "scripts/pipeline.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/pipeline.py|F541|": {
+      "code": "F541",
+      "count": 37,
+      "file": "scripts/pipeline.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/pipeline.py|S110|": {
+      "code": "S110",
+      "count": 2,
+      "file": "scripts/pipeline.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/pipeline.py|UP006|": {
+      "code": "UP006",
+      "count": 29,
+      "file": "scripts/pipeline.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/pipeline.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/pipeline.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/pipeline.py|UP045|": {
+      "code": "UP045",
+      "count": 4,
+      "file": "scripts/pipeline.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/prompts.py|F841|": {
+      "code": "F841",
+      "count": 1,
+      "file": "scripts/prompts.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/quality_validator.py|B904|": {
+      "code": "B904",
+      "count": 1,
+      "file": "scripts/quality_validator.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/quality_validator.py|UP006|": {
+      "code": "UP006",
+      "count": 9,
+      "file": "scripts/quality_validator.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/quality_validator.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/quality_validator.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/quality_validator.py|UP045|": {
+      "code": "UP045",
+      "count": 6,
+      "file": "scripts/quality_validator.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/r4_name_scoring.py|B033|": {
+      "code": "B033",
+      "count": 5,
+      "file": "scripts/r4_name_scoring.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/r4_name_scoring.py|F401|": {
+      "code": "F401",
+      "count": 3,
+      "file": "scripts/r4_name_scoring.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/r4_name_scoring.py|UP006|": {
+      "code": "UP006",
+      "count": 11,
+      "file": "scripts/r4_name_scoring.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/r4_name_scoring.py|UP035|": {
+      "code": "UP035",
+      "count": 4,
+      "file": "scripts/r4_name_scoring.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/r4_name_scoring.py|UP045|": {
+      "code": "UP045",
+      "count": 5,
+      "file": "scripts/r4_name_scoring.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_all.py|F401|": {
+      "code": "F401",
+      "count": 4,
+      "file": "scripts/redact_all.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_all.py|F541|": {
+      "code": "F541",
+      "count": 7,
+      "file": "scripts/redact_all.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_all.py|S110|": {
+      "code": "S110",
+      "count": 3,
+      "file": "scripts/redact_all.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_all.py|UP045|": {
+      "code": "UP045",
+      "count": 1,
+      "file": "scripts/redact_all.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_excel.py|B007|": {
+      "code": "B007",
+      "count": 2,
+      "file": "scripts/redact_excel.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_excel.py|F401|": {
+      "code": "F401",
+      "count": 4,
+      "file": "scripts/redact_excel.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_excel.py|F811|": {
+      "code": "F811",
+      "count": 2,
+      "file": "scripts/redact_excel.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_excel.py|S110|": {
+      "code": "S110",
+      "count": 1,
+      "file": "scripts/redact_excel.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_image.py|B007|": {
+      "code": "B007",
+      "count": 2,
+      "file": "scripts/redact_image.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_image.py|E401|": {
+      "code": "E401",
+      "count": 1,
+      "file": "scripts/redact_image.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_image.py|F401|": {
+      "code": "F401",
+      "count": 5,
+      "file": "scripts/redact_image.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_image.py|F811|": {
+      "code": "F811",
+      "count": 2,
+      "file": "scripts/redact_image.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_image.py|F821|": {
+      "code": "F821",
+      "count": 1,
+      "file": "scripts/redact_image.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_image.py|F841|": {
+      "code": "F841",
+      "count": 2,
+      "file": "scripts/redact_image.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_image.py|S110|": {
+      "code": "S110",
+      "count": 1,
+      "file": "scripts/redact_image.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_image.py|S112|": {
+      "code": "S112",
+      "count": 1,
+      "file": "scripts/redact_image.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_compare.py|E722|": {
+      "code": "E722",
+      "count": 1,
+      "file": "scripts/redact_iterative_compare.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_compare.py|F401|": {
+      "code": "F401",
+      "count": 1,
+      "file": "scripts/redact_iterative_compare.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_compare.py|F541|": {
+      "code": "F541",
+      "count": 2,
+      "file": "scripts/redact_iterative_compare.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_compare.py|F821|": {
+      "code": "F821",
+      "count": 1,
+      "file": "scripts/redact_iterative_compare.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_compare.py|S110|": {
+      "code": "S110",
+      "count": 3,
+      "file": "scripts/redact_iterative_compare.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_v2.py|B033|": {
+      "code": "B033",
+      "count": 6,
+      "file": "scripts/redact_iterative_v2.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_v2.py|E722|": {
+      "code": "E722",
+      "count": 3,
+      "file": "scripts/redact_iterative_v2.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_v2.py|F401|": {
+      "code": "F401",
+      "count": 4,
+      "file": "scripts/redact_iterative_v2.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_v2.py|F541|": {
+      "code": "F541",
+      "count": 3,
+      "file": "scripts/redact_iterative_v2.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_v2.py|F841|": {
+      "code": "F841",
+      "count": 5,
+      "file": "scripts/redact_iterative_v2.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_v2.py|S110|": {
+      "code": "S110",
+      "count": 2,
+      "file": "scripts/redact_iterative_v2.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_v2.py|UP006|": {
+      "code": "UP006",
+      "count": 41,
+      "file": "scripts/redact_iterative_v2.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_v2.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/redact_iterative_v2.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_iterative_v2.py|W293|": {
+      "code": "W293",
+      "count": 33,
+      "file": "scripts/redact_iterative_v2.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_llm.py|UP006|": {
+      "code": "UP006",
+      "count": 6,
+      "file": "scripts/redact_llm.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_llm.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/redact_llm.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_llm.py|UP045|": {
+      "code": "UP045",
+      "count": 2,
+      "file": "scripts/redact_llm.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_pdf.py|E401|": {
+      "code": "E401",
+      "count": 1,
+      "file": "scripts/redact_pdf.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_pdf.py|F401|": {
+      "code": "F401",
+      "count": 5,
+      "file": "scripts/redact_pdf.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_pdf.py|F811|": {
+      "code": "F811",
+      "count": 2,
+      "file": "scripts/redact_pdf.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_pdf.py|F821|": {
+      "code": "F821",
+      "count": 1,
+      "file": "scripts/redact_pdf.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_pdf.py|F841|": {
+      "code": "F841",
+      "count": 1,
+      "file": "scripts/redact_pdf.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_pdf.py|S110|": {
+      "code": "S110",
+      "count": 3,
+      "file": "scripts/redact_pdf.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_ppt.py|B905|": {
+      "code": "B905",
+      "count": 1,
+      "file": "scripts/redact_ppt.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_ppt.py|F401|": {
+      "code": "F401",
+      "count": 2,
+      "file": "scripts/redact_ppt.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_ppt.py|F811|": {
+      "code": "F811",
+      "count": 2,
+      "file": "scripts/redact_ppt.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_ppt.py|F841|": {
+      "code": "F841",
+      "count": 1,
+      "file": "scripts/redact_ppt.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_ppt.py|S110|": {
+      "code": "S110",
+      "count": 2,
+      "file": "scripts/redact_ppt.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_ppt.py|UP045|": {
+      "code": "UP045",
+      "count": 1,
+      "file": "scripts/redact_ppt.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_word.py|B905|": {
+      "code": "B905",
+      "count": 3,
+      "file": "scripts/redact_word.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_word.py|E401|": {
+      "code": "E401",
+      "count": 2,
+      "file": "scripts/redact_word.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_word.py|F401|": {
+      "code": "F401",
+      "count": 8,
+      "file": "scripts/redact_word.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_word.py|F811|": {
+      "code": "F811",
+      "count": 3,
+      "file": "scripts/redact_word.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_word.py|F841|": {
+      "code": "F841",
+      "count": 1,
+      "file": "scripts/redact_word.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_word.py|S110|": {
+      "code": "S110",
+      "count": 4,
+      "file": "scripts/redact_word.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_word.py|UP028|": {
+      "code": "UP028",
+      "count": 1,
+      "file": "scripts/redact_word.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_word.py|UP045|": {
+      "code": "UP045",
+      "count": 5,
+      "file": "scripts/redact_word.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redact_word.py|W293|": {
+      "code": "W293",
+      "count": 2,
+      "file": "scripts/redact_word.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redaction_engine.py|F401|": {
+      "code": "F401",
+      "count": 1,
+      "file": "scripts/redaction_engine.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redaction_engine.py|UP006|": {
+      "code": "UP006",
+      "count": 5,
+      "file": "scripts/redaction_engine.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redaction_engine.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/redaction_engine.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redaction_engine.py|UP042|": {
+      "code": "UP042",
+      "count": 1,
+      "file": "scripts/redaction_engine.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/redaction_engine.py|UP045|": {
+      "code": "UP045",
+      "count": 4,
+      "file": "scripts/redaction_engine.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/residual_audit.py|B007|": {
+      "code": "B007",
+      "count": 2,
+      "file": "scripts/residual_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/residual_audit.py|F401|": {
+      "code": "F401",
+      "count": 1,
+      "file": "scripts/residual_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/residual_audit.py|S110|": {
+      "code": "S110",
+      "count": 6,
+      "file": "scripts/residual_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/residual_audit.py|S314|": {
+      "code": "S314",
+      "count": 3,
+      "file": "scripts/residual_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/residual_audit.py|UP006|": {
+      "code": "UP006",
+      "count": 20,
+      "file": "scripts/residual_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/residual_audit.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/residual_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/residual_gate.py|S112|": {
+      "code": "S112",
+      "count": 1,
+      "file": "scripts/residual_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/residual_gate.py|S314|": {
+      "code": "S314",
+      "count": 1,
+      "file": "scripts/residual_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/residual_gate.py|UP006|": {
+      "code": "UP006",
+      "count": 12,
+      "file": "scripts/residual_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/residual_gate.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/residual_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/run_context.py|UP006|": {
+      "code": "UP006",
+      "count": 6,
+      "file": "scripts/run_context.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/run_context.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/run_context.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/run_context.py|UP037|": {
+      "code": "UP037",
+      "count": 1,
+      "file": "scripts/run_context.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/scan_repo_pii.py|S110|": {
+      "code": "S110",
+      "count": 1,
+      "file": "scripts/scan_repo_pii.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/scan_repo_pii.py|UP006|": {
+      "code": "UP006",
+      "count": 10,
+      "file": "scripts/scan_repo_pii.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/scan_repo_pii.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/scan_repo_pii.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/secure_tmp.py|F401|": {
+      "code": "F401",
+      "count": 1,
+      "file": "scripts/secure_tmp.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/secure_tmp.py|S110|": {
+      "code": "S110",
+      "count": 1,
+      "file": "scripts/secure_tmp.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/secure_tmp.py|UP006|": {
+      "code": "UP006",
+      "count": 9,
+      "file": "scripts/secure_tmp.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/secure_tmp.py|UP015|": {
+      "code": "UP015",
+      "count": 1,
+      "file": "scripts/secure_tmp.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/secure_tmp.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/secure_tmp.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/secure_tmp.py|UP045|": {
+      "code": "UP045",
+      "count": 8,
+      "file": "scripts/secure_tmp.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/table_role_detector.py|B007|": {
+      "code": "B007",
+      "count": 4,
+      "file": "scripts/table_role_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/table_role_detector.py|B033|": {
+      "code": "B033",
+      "count": 3,
+      "file": "scripts/table_role_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/table_role_detector.py|B905|": {
+      "code": "B905",
+      "count": 1,
+      "file": "scripts/table_role_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/table_role_detector.py|F841|": {
+      "code": "F841",
+      "count": 1,
+      "file": "scripts/table_role_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/table_role_detector.py|S112|": {
+      "code": "S112",
+      "count": 2,
+      "file": "scripts/table_role_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/table_role_detector.py|UP006|": {
+      "code": "UP006",
+      "count": 70,
+      "file": "scripts/table_role_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/table_role_detector.py|UP035|": {
+      "code": "UP035",
+      "count": 4,
+      "file": "scripts/table_role_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/table_role_detector.py|UP045|": {
+      "code": "UP045",
+      "count": 3,
+      "file": "scripts/table_role_detector.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/test_common_rules.py|F401|": {
+      "code": "F401",
+      "count": 1,
+      "file": "scripts/test_common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/test_common_rules.py|F841|": {
+      "code": "F841",
+      "count": 3,
+      "file": "scripts/test_common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/test_common_rules.py|S110|": {
+      "code": "S110",
+      "count": 2,
+      "file": "scripts/test_common_rules.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/tools/quality_gate.py|F541|": {
+      "code": "F541",
+      "count": 1,
+      "file": "scripts/tools/quality_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/tools/quality_gate.py|UP006|": {
+      "code": "UP006",
+      "count": 47,
+      "file": "scripts/tools/quality_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/tools/quality_gate.py|UP015|": {
+      "code": "UP015",
+      "count": 3,
+      "file": "scripts/tools/quality_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/tools/quality_gate.py|UP035|": {
+      "code": "UP035",
+      "count": 3,
+      "file": "scripts/tools/quality_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/tools/quality_gate.py|UP045|": {
+      "code": "UP045",
+      "count": 8,
+      "file": "scripts/tools/quality_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/tools/split_config.py|B007|": {
+      "code": "B007",
+      "count": 1,
+      "file": "scripts/tools/split_config.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/tools/split_config.py|UP015|": {
+      "code": "UP015",
+      "count": 2,
+      "file": "scripts/tools/split_config.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/verify_release.py|F401|": {
+      "code": "F401",
+      "count": 1,
+      "file": "scripts/verify_release.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/verify_release.py|S310|": {
+      "code": "S310",
+      "count": 2,
+      "file": "scripts/verify_release.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/verify_release.py|UP006|": {
+      "code": "UP006",
+      "count": 5,
+      "file": "scripts/verify_release.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/verify_release.py|UP035|": {
+      "code": "UP035",
+      "count": 2,
+      "file": "scripts/verify_release.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/verify_release.py|UP045|": {
+      "code": "UP045",
+      "count": 11,
+      "file": "scripts/verify_release.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/verify_remediation_design.py|F401|": {
+      "code": "F401",
+      "count": 2,
+      "file": "scripts/verify_remediation_design.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/verify_remediation_design.py|UP006|": {
+      "code": "UP006",
+      "count": 14,
+      "file": "scripts/verify_remediation_design.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/verify_remediation_design.py|UP035|": {
+      "code": "UP035",
+      "count": 4,
+      "file": "scripts/verify_remediation_design.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "scripts/workdir.py|UP045|": {
+      "code": "UP045",
+      "count": 2,
+      "file": "scripts/workdir.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_d15_extra_names_guard.py|E402|": {
+      "code": "E402",
+      "count": 2,
+      "file": "tests/test_d15_extra_names_guard.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_d15_extra_names_guard.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_d15_extra_names_guard.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_d15_name_gate.py|E402|": {
+      "code": "E402",
+      "count": 1,
+      "file": "tests/test_d15_name_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_d15_name_gate.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_d15_name_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_degradation_audit.py|S108|": {
+      "code": "S108",
+      "count": 2,
+      "file": "tests/test_degradation_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_degradation_audit.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_degradation_audit.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_doc_ole_fallback.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_doc_ole_fallback.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_full_name_list_perf.py|F541|": {
+      "code": "F541",
+      "count": 3,
+      "file": "tests/test_full_name_list_perf.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_full_name_list_perf.py|S311|": {
+      "code": "S311",
+      "count": 2,
+      "file": "tests/test_full_name_list_perf.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue51_real_corpus_misfire.py|B033|": {
+      "code": "B033",
+      "count": 1,
+      "file": "tests/test_issue51_real_corpus_misfire.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue60_d6_rare_char_pool.py|S311|": {
+      "code": "S311",
+      "count": 6,
+      "file": "tests/test_issue60_d6_rare_char_pool.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue60_name_char_coverage.py|S311|": {
+      "code": "S311",
+      "count": 1,
+      "file": "tests/test_issue60_name_char_coverage.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue63_d11_d12_place_org.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_issue63_d11_d12_place_org.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue63_d11_d12_place_org.py|UP031|": {
+      "code": "UP031",
+      "count": 7,
+      "file": "tests/test_issue63_d11_d12_place_org.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue64_d8_alias_derive.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_issue64_d8_alias_derive.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue64_d8_alias_derive.py|UP031|": {
+      "code": "UP031",
+      "count": 19,
+      "file": "tests/test_issue64_d8_alias_derive.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue83_docx_offset_drift.py|B905|": {
+      "code": "B905",
+      "count": 1,
+      "file": "tests/test_issue83_docx_offset_drift.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue83_docx_offset_drift.py|F541|": {
+      "code": "F541",
+      "count": 3,
+      "file": "tests/test_issue83_docx_offset_drift.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue83_docx_offset_drift.py|UP012|": {
+      "code": "UP012",
+      "count": 1,
+      "file": "tests/test_issue83_docx_offset_drift.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue85_manifest_cli_level.py|F541|": {
+      "code": "F541",
+      "count": 1,
+      "file": "tests/test_issue85_manifest_cli_level.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue85_manifest_cli_level.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_issue85_manifest_cli_level.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue85_manifest_masking.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_issue85_manifest_masking.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue86_fail_open_guard.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_issue86_fail_open_guard.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue87_egress_hardening.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_issue87_egress_hardening.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue90_temp_lifecycle.py|S103|": {
+      "code": "S103",
+      "count": 1,
+      "file": "tests/test_issue90_temp_lifecycle.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue92_traceability.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_issue92_traceability.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue93_quality_gate.py|S110|": {
+      "code": "S110",
+      "count": 1,
+      "file": "tests/test_issue93_quality_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue93_quality_gate.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_issue93_quality_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue93_quality_gate.py|UP015|": {
+      "code": "UP015",
+      "count": 1,
+      "file": "tests/test_issue93_quality_gate.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue_d7_org_entity_layer.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_issue_d7_org_entity_layer.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_issue_d7_org_entity_layer.py|UP031|": {
+      "code": "UP031",
+      "count": 24,
+      "file": "tests/test_issue_d7_org_entity_layer.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_llm_egress_guard.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_llm_egress_guard.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_pipeline_status_consistency.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_pipeline_status_consistency.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_r15_zhaohui.py|E402|": {
+      "code": "E402",
+      "count": 1,
+      "file": "tests/test_r15_zhaohui.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_r15_zhaohui.py|F541|": {
+      "code": "F541",
+      "count": 3,
+      "file": "tests/test_r15_zhaohui.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_skill_full_validation.py|S112|": {
+      "code": "S112",
+      "count": 2,
+      "file": "tests/test_skill_full_validation.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_skill_full_validation.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_skill_full_validation.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    },
+    "tests/test_xml_structure_preservation.py|UP009|": {
+      "code": "UP009",
+      "count": 1,
+      "file": "tests/test_xml_structure_preservation.py",
+      "justification": "存量违规（Issue #93 立项前既有），ratchet 豁免",
+      "status": "legacy",
+      "symbol": ""
+    }
+  },
+  "generator": "scripts/tools/quality_gate.py ruff --update",
+  "total": 1670,
+  "version": 1
+}

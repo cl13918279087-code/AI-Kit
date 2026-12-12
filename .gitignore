@@ -57,3 +57,8 @@ zz_probe_normal.txt
 redact_docx_*/
 redact_pptx_*/
 redact_xlsx_*/
+
+# 覆盖率报告（Issue #93：coverage 门禁的本地产物）
+.coverage
+coverage.json
+htmlcov/

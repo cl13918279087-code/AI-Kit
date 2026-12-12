@@ -23,6 +23,34 @@
   CHANGELOG.md」强制检查——否则追溯字段只对"记得写 changelog 的人"成立。
 - 新增 `tests/test_issue92_traceability.py`（22 例）。
 
+### ⑨ 工程门禁与静态检查（#93）
+
+- **CI 从「只会语法编译」升级为四道新门禁**：新增 `static`（ruff / mypy /
+  裸 `except` 增量门禁）、`coverage`（核心模块覆盖率门槛）、`impact`（规则变更
+  必须附八项指标前后对比）三个作业；此前 `.github/workflows/ci.yml` 的 `lint`
+  job 只有 `python -m compileall`，仓库内**无任何静态检查配置**。
+- **新增 `pyproject.toml`**：ruff 规则集 `E,F,W,B,UP,S,BLE`、mypy 渐进配置
+  （`common_rules` / `pipeline` / `manifest`，`strict=false`）、pytest 与
+  coverage 配置——静态检查从此有了配置载体，不再靠"记着跑"。
+- **裸 `except` 增量门禁（AST 扫描）**：存量约 200 处记入
+  `quality/baselines/bare_except.json` 豁免但可见；**新增未标注即 CI 拒绝**。
+  另开「逐条标注」通道：
+  `# aikit-bare-except: 预期=... 兜底=... 降级=是|否`，三要素齐全即放行
+  （「降级=是」表示已登记进 `manifest.degradations`）。
+- **矢量图 fail-open 治理**：`_redact_wmf_buffer` / `_redact_emf_buffer` 解析失败
+  **不再静默返回原缓冲区**，改为抛 `MetafileParseError` → 登记人工检查 +
+  `metafile_parse` 降级事件 → 进入 `manifest.degradations` 与批量报告。
+  此前「图里的文字没被处理」与「图里没有文字」在外部完全不可区分。
+- **覆盖率门槛**：`quality/coverage_thresholds.json` 记录核心四模块
+  （`common_rules` / `pipeline` / `redact_word` / `manifest`）的实测阈值，
+  ratchet 口径（只进不退），低于门槛 CI 失败。
+- **变更影响面门禁**：改动 `common_rules.py` / `config.json` / `rules/` 时，
+  必须同批次更新 `docs/quality/impact_report.md` 并填齐八项指标前后对比，
+  否则 CI 失败——否则"改了规则但没测"与"改了规则且指标不退化"不可区分。
+- **门禁工具链进开发依赖**：`requirements-dev.txt` 增加 `ruff` / `mypy` /
+  `pytest-cov`，`requirements-dev.lock.txt` 同步刷新（哈希锁定）。
+- 新增 `tests/test_issue93_quality_gate.py`（23 例）。
+
 ### ① 清单密级分级（#85）
 
 - 清单输出从「全量原文」改为**三档密级**（`summary` / `masked` / `full`），

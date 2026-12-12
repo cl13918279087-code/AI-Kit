@@ -1,0 +1,12 @@
+{
+  "generator": "scripts/tools/quality_gate.py coverage --update",
+  "modules": {
+    "scripts/common_rules.py": 81.98,
+    "scripts/manifest.py": 92.95,
+    "scripts/pipeline.py": 64.72,
+    "scripts/redact_word.py": 60.54
+  },
+  "note": "阈值为实测基线下浮 0.5 个百分点（ratchet 口径）：不得低于本值；覆盖率提升后应同步上调本文件",
+  "overall": 53.08,
+  "version": 1
+}

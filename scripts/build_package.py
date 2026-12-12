@@ -111,6 +111,9 @@ DEV_EXCLUDE = [
     ".pytest_cache",
     ".workbuddy",
     "dist",
+    # 【Issue #93】工程门禁配置（基线 + 覆盖率阈值）：CI 侧资产，
+    # 内网装载不需要，且基线文件随包分发会造成"内网也在跑门禁"的误解。
+    "quality",
 ]
 
 # --- 开发期脚本：默认剥离（挖掘/迭代对比类，非运行时必需） ---
@@ -164,6 +167,8 @@ TOP_EXCLUDE = [
     ".DS_Store",
     ".gitignore",
     ".pytest_cache",
+    # 【Issue #93】静态检查配置（ruff / mypy / pytest）：CI 侧资产，不进分发包
+    "pyproject.toml",
 ]
 
 # --- 需要在包内生成的说明文件 ---

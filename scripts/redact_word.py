@@ -99,7 +99,9 @@ def redact_docx(input_path: str, output_path: str, detector=None) -> dict:
     try:
         # ① 解压
         with zipfile.ZipFile(input_path, "r") as zf:
-            zf.extractall(tmp_dir)
+            # 【Issue #94】解压前资源保护体检（zip bomb 防护）：
+            # 越界即拒绝，不产生任何磁盘写入。
+            zip_guard.safe_extractall(zf, tmp_dir, config=zip_guard.current_config())
 
         # ② 处理 word/document.xml（正文）
         doc_xml = tmp_dir / "word" / "document.xml"
@@ -758,6 +760,21 @@ def _manual_check_items() -> list:
     return run_context.current().manual_check
 
 
+class MetafileParseError(RuntimeError):
+    """矢量图（WMF / EMF）解析失败（Issue #93）。
+
+    【为什么要有这个异常】
+      历史实现里 `_redact_wmf_buffer` / `_redact_emf_buffer` 解析失败时
+      `except Exception: return buf` —— **静默返回原缓冲区**。后果是：
+        · 图片内嵌的姓名/手机号原样留在产物里；
+        · 无告警、不计降级、不进 manifest 的 degradations 段；
+        · 外部无法区分「该图没有文字」与「该图文字没被处理」——
+          这正是 Issue #86/#93 反复强调的 fail-open。
+      现改为抛出本异常，由调用方统一登记人工检查 + 降级事件，
+      使「未脱敏」在 manifest / 批量报告 / 退出码三处审计链上如实可见。
+    """
+
+
 def _mark_manual_check(item: str, reason: str) -> None:
     """记录一项需人工检查的媒体/处理异常。"""
     run_context.current().add_manual_check(str(item), str(reason))
@@ -1160,7 +1177,11 @@ def _redact_emf_buffer(buf: bytes) -> bytes:
       - 在年份规则之前，将紧凑日期串（YYYYMMDD 等）替换为占位符
     中文替换：UTF-16LE 字节级等长 X 替换（0x5800）
 
-    返回等长 bytes。若解析失败返回原 buf。
+    返回等长 bytes。
+
+    【Issue #93】解析失败**不再静默返回原 buf**——静默返回意味着「图片里的
+    文字没被处理」与「图片里没有文字」在外部完全不可区分（fail-open）。
+    现改为抛 MetafileParseError，由调用方登记人工检查 + 降级事件。
     """
     import struct
 
@@ -1189,8 +1210,9 @@ def _redact_emf_buffer(buf: bytes) -> bytes:
 
         return bytes(result)
 
-    except Exception:
-        return buf
+    except Exception as exc:  # aikit-bare-except: 预期=任意解析异常 兜底=转抛 MetafileParseError 由调用方登记降级 降级=是
+        # 【Issue #93】不再静默返回原缓冲区（fail-open）
+        raise MetafileParseError(f"EMF 解析失败: {exc}") from exc
 
 
 def _redact_wmf_buffer(buf: bytes) -> bytes:
@@ -1207,7 +1229,9 @@ def _redact_wmf_buffer(buf: bytes) -> bytes:
     编码判定：先按 WMF 解析（GBK），失败则按 EMF 解析（UTF-16LE）。
     这处理了"扩展名为 .emf 但实际是 WMF"的情况（农芯 image19.emf）。
 
-    返回等长 bytes。若解析失败返回原 buf。
+    返回等长 bytes。
+
+    【Issue #93】解析失败**不再静默返回原 buf**（同上，fail-open 治理）。
     """
     import struct
 
@@ -1249,8 +1273,9 @@ def _redact_wmf_buffer(buf: bytes) -> bytes:
 
         return bytes(result)
 
-    except Exception:
-        return buf
+    except Exception as exc:  # aikit-bare-except: 预期=任意解析异常 兜底=转抛 MetafileParseError 由调用方登记降级 降级=是
+        # 【Issue #93】不再静默返回原缓冲区（fail-open）
+        raise MetafileParseError(f"WMF 解析失败: {exc}") from exc
 
 
 def _redact_bank_logos(media_dir: Path, force_names: set = None) -> None:
@@ -1331,6 +1356,17 @@ def _redact_bank_logos(media_dir: Path, force_names: set = None) -> None:
                     print(f"  [EMF脱敏] {img_file.name} → 内嵌文字已打码")
                 else:
                     _mark_manual_check(img_file.name, "EMF解析后无变化（可能无内嵌文字或格式不支持）")
+            except MetafileParseError as e:
+                # 【Issue #93】矢量图解析失败 → 显式降级登记（不再静默放行）
+                degradation.record(
+                    "metafile_parse", degradation.LEVEL_WARN,
+                    detail=img_file.name[:80],
+                    note=f"矢量图内嵌文字未脱敏（解析失败），须人工复核: {str(e)[:150]}",
+                )
+                _mark_manual_check(
+                    img_file.name,
+                    f"矢量图解析失败（内嵌文字未脱敏，须人工复核）: {e}",
+                )
             except Exception as e:
                 _mark_manual_check(img_file.name, f"EMF处理失败: {e}")
         elif img_file.suffix.lower() == ".wmf":
@@ -1347,6 +1383,17 @@ def _redact_bank_logos(media_dir: Path, force_names: set = None) -> None:
                     print(f"  [WMF脱敏] {img_file.name} → 内嵌文字已打码")
                 else:
                     _mark_manual_check(img_file.name, "WMF解析后无变化（可能无内嵌文字或格式不支持）")
+            except MetafileParseError as e:
+                # 【Issue #93】矢量图解析失败 → 显式降级登记（不再静默放行）
+                degradation.record(
+                    "metafile_parse", degradation.LEVEL_WARN,
+                    detail=img_file.name[:80],
+                    note=f"矢量图内嵌文字未脱敏（解析失败），须人工复核: {str(e)[:150]}",
+                )
+                _mark_manual_check(
+                    img_file.name,
+                    f"矢量图解析失败（内嵌文字未脱敏，须人工复核）: {e}",
+                )
             except Exception as e:
                 _mark_manual_check(img_file.name, f"WMF处理失败: {e}")
 
@@ -1586,7 +1633,8 @@ def _redact_ole_docx_inplace(ole_file: Path, pkg_data: bytes) -> None:
         import tempfile as _tempfile
         _tmp = secure_tmp.mkdtemp_secure("ole_docx_")
         with _zf.ZipFile(io.BytesIO(pkg_data)) as zf:
-            zf.extractall(_tmp)
+            # 【Issue #94】嵌套压缩包同样做资源保护体检
+            zip_guard.safe_extractall(zf, _tmp, config=zip_guard.current_config())
 
         # 递归处理 document.xml（复用 redact_docx 的 XML 处理逻辑）
         doc_xml = _tmp / "word" / "document.xml"
@@ -1620,7 +1668,8 @@ def _redact_ole_zip_inplace(ole_file: Path, pkg_data: bytes) -> None:
     try:
         _tmp = secure_tmp.mkdtemp_secure("ole_zip_")
         with zipfile.ZipFile(io.BytesIO(pkg_data)) as zf:
-            zf.extractall(_tmp)
+            # 【Issue #94】嵌套压缩包同样做资源保护体检
+            zip_guard.safe_extractall(zf, _tmp, config=zip_guard.current_config())
 
         changed = False
         # .xlsx → xl/sharedStrings.xml + xl/worksheets/*.xml

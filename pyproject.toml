@@ -1,0 +1,91 @@
+# ============================================================================
+# pyproject.toml — 工程工具配置（Issue #93）
+# ---------------------------------------------------------------------------
+# 【为什么必须有这个文件】
+#   Issue #93 查出：仓库此前**没有任何**静态检查配置——无 pyproject.toml /
+#   setup.cfg / .flake8 / mypy.ini / .pre-commit-config.yaml，CI 的 lint job
+#   只做 `python -m compileall`（语法编译）。后果是：
+#     · 空指针、未定义变量、类型错配只能靠测试偶遇，不能在 CI 拦截；
+#     · 裸 except 泛滥（~200 处），静默失败与"无需处理"外部不可区分；
+#     · 无覆盖率门槛，"新增代码无测试"也能合并。
+#
+# 【为什么用「基线差分」而不是直接阻断】
+#   直接把 ruff BLE001 / mypy 设为阻断项，第一次跑就是几百条历史违规 →
+#   门禁当天被"注释掉"，比没有门禁更糟。故采用 ratchet 口径：
+#     · 存量违规记入 quality/baselines/*.json，豁免但可见；
+#     · **新增**违规 → CI 失败（Issue #93 验收标准第一条）；
+#     · 存量修复后基线自动收缩（只进不退）。
+#   门禁执行体见 scripts/tools/quality_gate.py。
+#
+# 【本文件不含 build-system】
+#   本项目以「技能包」形态分发（scripts/build_package.py 打成 zip），不是
+#   PyPI 库，故不声明打包后端，避免误触发 pip install . 的构建路径。
+# ============================================================================
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# 语料 / 产物 / 第三方目录不参与静态检查
+exclude = [
+    "工作目录",
+    "references",
+    ".tmpwork",
+    "dist",
+    "build",
+    "**/__pycache__",
+]
+
+[tool.ruff.lint]
+# 规则集对应 Issue #93 建议 1：E(错误) F(名称) W(警告) B(bugbear)
+# UP(pyupgrade) S(security) BLE(blind-except)
+select = ["E", "F", "W", "B", "UP", "S", "BLE"]
+ignore = [
+    "E501",    # 行长由 line-length 约束，交给 formatter 口径
+    "E741",    # 存量变量名（l/I/O）过多，改名风险大于收益
+    "B008",    # 函数调用作默认参数（flask 式依赖注入），存量惯用法
+    "UP038",   # isinstance tuple 写法，存量代码大量使用
+    "S101",    # assert：测试与门禁脚本大量使用
+    "S404",    # subprocess：门禁脚本必然使用
+    "S603",    # subprocess 调用：同上
+    "S607",    # 启动 shell：同上
+    "BLE001",  # 盲 except：由 scripts/tools/quality_gate.py 的基线差分单独管控
+]
+
+[tool.ruff.lint.per-file-ignores]
+# 测试代码：允许长行、未使用变量（夹具）、断言
+"tests/**" = ["E501", "F401", "F841", "S105", "S106", "S107"]
+# 语料与工具脚本
+"scripts/tools/**" = ["S603", "S607", "S404"]
+# 单文件脚本（顶层执行型）
+"scripts/*.py" = ["E402"]
+
+[tool.mypy]
+python_version = "3.11"
+# 渐进式：从三个核心模块开始，strict=false
+files = ["scripts/common_rules.py", "scripts/pipeline.py", "scripts/manifest.py"]
+ignore_missing_imports = true
+check_untyped_defs = false
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+warn_unused_ignores = false
+warn_redundant_casts = false
+no_implicit_optional = false
+show_error_codes = true
+pretty = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+
+[tool.coverage.run]
+source = ["scripts"]
+branch = false
+
+[tool.coverage.report]
+show_missing = false
+skip_empty = true
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]

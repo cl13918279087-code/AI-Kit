@@ -1,0 +1,133 @@
+{
+  "entries": {
+    "scripts/common_rules.py|arg-type|Argument 1 to \"append\" of \"list\" has incompatible type \"tuple[Pattern[Any], Call": {
+      "code": "arg-type",
+      "count": 14,
+      "file": "scripts/common_rules.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 2542,
+      "message": "Argument 1 to \"append\" of \"list\" has incompatible type \"tuple[Pattern[Any], Callable[[Any], Any]]\"; expected \"tuple[Pattern[Any], str]\"",
+      "status": "legacy"
+    },
+    "scripts/common_rules.py|arg-type|Argument 1 to \"append\" of \"list\" has incompatible type \"tuple[Pattern[str], Call": {
+      "code": "arg-type",
+      "count": 14,
+      "file": "scripts/common_rules.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 2377,
+      "message": "Argument 1 to \"append\" of \"list\" has incompatible type \"tuple[Pattern[str], Callable[[Any], Any]]\"; expected \"tuple[Pattern[Any], str]\"",
+      "status": "legacy"
+    },
+    "scripts/common_rules.py|assignment|Incompatible types in assignment (expression has type \"None\", variable has type ": {
+      "code": "assignment",
+      "count": 1,
+      "file": "scripts/common_rules.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 35,
+      "message": "Incompatible types in assignment (expression has type \"None\", variable has type \"str\")",
+      "status": "legacy"
+    },
+    "scripts/common_rules.py|attr-defined|\"Callable[[Match[Any]], str]\" has no attribute \"_wb_block_rule\"": {
+      "code": "attr-defined",
+      "count": 2,
+      "file": "scripts/common_rules.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 3615,
+      "message": "\"Callable[[Match[Any]], str]\" has no attribute \"_wb_block_rule\"",
+      "status": "legacy"
+    },
+    "scripts/common_rules.py|name-defined|Name \"sys\" is not defined": {
+      "code": "name-defined",
+      "count": 2,
+      "file": "scripts/common_rules.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 137,
+      "message": "Name \"sys\" is not defined",
+      "status": "legacy"
+    },
+    "scripts/common_rules.py|return-value|Incompatible return value type (got \"list[tuple[Pattern[Any], str]]\", expected \"": {
+      "code": "return-value",
+      "count": 1,
+      "file": "scripts/common_rules.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 8494,
+      "message": "Incompatible return value type (got \"list[tuple[Pattern[Any], str]]\", expected \"list[tuple[str, str]]\")",
+      "status": "legacy"
+    },
+    "scripts/common_rules.py|var-annotated|Need type annotation for \"out\"": {
+      "code": "var-annotated",
+      "count": 1,
+      "file": "scripts/common_rules.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 4200,
+      "message": "Need type annotation for \"out\"",
+      "status": "legacy"
+    },
+    "scripts/common_rules.py|var-annotated|Need type annotation for \"result\" (hint: \"result: list[<type>] = ...\")": {
+      "code": "var-annotated",
+      "count": 1,
+      "file": "scripts/common_rules.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 5405,
+      "message": "Need type annotation for \"result\" (hint: \"result: list[<type>] = ...\")",
+      "status": "legacy"
+    },
+    "scripts/manifest.py|assignment|Incompatible types in assignment (expression has type \"dict[str, int]\", target h": {
+      "code": "assignment",
+      "count": 1,
+      "file": "scripts/manifest.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 239,
+      "message": "Incompatible types in assignment (expression has type \"dict[str, int]\", target has type \"int\")",
+      "status": "legacy"
+    },
+    "scripts/manifest.py|assignment|Incompatible types in assignment (expression has type \"float\", variable has type": {
+      "code": "assignment",
+      "count": 1,
+      "file": "scripts/manifest.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 529,
+      "message": "Incompatible types in assignment (expression has type \"float\", variable has type \"int\")",
+      "status": "legacy"
+    },
+    "scripts/manifest.py|union-attr|Item \"int\" of \"int | dict[Any, Any]\" has no attribute \"items\"": {
+      "code": "union-attr",
+      "count": 1,
+      "file": "scripts/manifest.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 395,
+      "message": "Item \"int\" of \"int | dict[Any, Any]\" has no attribute \"items\"",
+      "status": "legacy"
+    },
+    "scripts/manifest.py|union-attr|Item \"int\" of \"int | dict[Any, Any]\" has no attribute \"values\"": {
+      "code": "union-attr",
+      "count": 1,
+      "file": "scripts/manifest.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 399,
+      "message": "Item \"int\" of \"int | dict[Any, Any]\" has no attribute \"values\"",
+      "status": "legacy"
+    },
+    "scripts/manifest.py|var-annotated|Need type annotation for \"cats\"": {
+      "code": "var-annotated",
+      "count": 1,
+      "file": "scripts/manifest.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 394,
+      "message": "Need type annotation for \"cats\"",
+      "status": "legacy"
+    },
+    "scripts/pipeline.py|assignment|Incompatible types in assignment (expression has type \"float\", variable has type": {
+      "code": "assignment",
+      "count": 1,
+      "file": "scripts/pipeline.py",
+      "justification": "存量类型错误（Issue #93 立项前既有），ratchet 豁免",
+      "line": 772,
+      "message": "Incompatible types in assignment (expression has type \"float\", variable has type \"int\")",
+      "status": "legacy"
+    }
+  },
+  "generator": "scripts/tools/quality_gate.py mypy --update",
+  "total": 42,
+  "version": 1
+}

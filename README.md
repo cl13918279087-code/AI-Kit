@@ -483,12 +483,70 @@ python3 scripts/config_loader.py --fingerprint
 | `unit` | `pytest tests/`（先不含 benchmark，再完整） |
 | `gate` | `python scripts/bench_metrics.py` — **八项指标门禁，唯一阈值源** |
 | `install-check` | 构建分发包 → SHA256 校验 → 解压到干净目录 → 任意 CWD 跑 `doctor.py` → **真实 docx 脱敏冒烟** |
+| `static` | ruff / mypy / **裸 except 增量门禁**（Issue #93） |
+| `coverage` | **核心模块覆盖率门槛**（Issue #93） |
+| `impact` | 规则/配置变更必须附 **八项指标前后对比**（Issue #93） |
 
 依赖安装一律按 `requirements.txt` + `requirements-dev.txt` 执行（依赖声明唯一来源），
 CI 内不手写包名清单。
 
 门禁阈值全部取自 `scripts/bench_metrics.py`（与 `quality_validator.py` 同源），
 workflow 内不硬编码任何阈值数字，避免两处口径漂移。
+
+### 工程门禁：静态检查 / 覆盖率 / 变更影响面（Issue #93）
+
+> **为什么加这道门禁**：此前 CI 的 `lint` job 只做 `python -m compileall`
+> （语法编译），仓库内**没有任何**静态检查配置、没有覆盖率阈值。
+> 后果是：空指针 / 未定义变量 / 类型错配只能靠测试偶遇；「新增代码无测试」
+> 也能合并；裸 `except` 泛滥使「未处理」与「无需处理」在外部不可区分
+> （fail-open 的土壤）。
+
+| 门禁 | 口径 | 存量如何处理 |
+|------|------|--------------|
+| 裸 `except` | AST 扫描 `except Exception` / `BaseException` / 裸 `except:` | 存量记入基线豁免；**新增未标注即 CI 失败** |
+| ruff | `E,F,W,B,UP,S,BLE` 规则集（`pyproject.toml`） | 存量违规记入基线豁免；**新增违规即 CI 失败** |
+| mypy | 渐进式：`common_rules` / `pipeline` / `manifest`，`strict=false` | 存量类型错误记入基线豁免；**新增即 CI 失败** |
+| 覆盖率 | 核心四模块（`common_rules` / `pipeline` / `redact_word` / `manifest`） | 阈值为实测基线，**只进不退** |
+| 变更影响面 | 改动 `common_rules.py` / `config.json` / `rules/` | 必须同批次更新 `docs/quality/impact_report.md`，填齐八项指标前后对比 |
+
+**基线差分（ratchet）口径说明**：仓库有约 200 处裸 `except`、`common_rules.py`
+8,592 行。若直接把 ruff `BLE001` / mypy 设为阻断项，第一次跑就是几百条历史违规
+→ 门禁当天被「注释掉」，比没有门禁更糟。故采用：
+
+- 存量违规 → 记入 `quality/baselines/*.json`，**豁免但可见**；
+- **新增**违规 → CI 失败（Issue #93 验收标准第一条）；
+- 存量修复后基线自动收缩（只进不退）。
+
+**裸 `except` 的「逐条标注」通道**：确需兜底时，在源码内联标注三要素即可放行
+（这是 Issue #93 建议 3 的落地形式）：
+
+```python
+except Exception:  # aikit-bare-except: 预期=OSError 兜底=跳过该部件 降级=是
+```
+
+其中「降级=是」表示该分支已登记进 `manifest.degradations`（有降级必有留痕）。
+
+**本地复跑**：
+
+```bash
+# 安装门禁工具链（ruff / mypy / pytest-cov）
+pip install -r requirements-dev.txt
+
+# 逐项门禁
+python3 scripts/tools/quality_gate.py bare-except      # 裸 except 增量门禁
+python3 scripts/tools/quality_gate.py ruff --strict    # ruff 增量门禁
+python3 scripts/tools/quality_gate.py mypy --strict    # mypy 增量门禁
+python3 scripts/tools/quality_gate.py coverage         # 覆盖率门槛
+python3 scripts/tools/quality_gate.py impact           # 变更影响面门禁
+
+# 存量违规被修复后，收缩基线（只进不退）
+python3 scripts/tools/quality_gate.py bare-except --update
+```
+
+**矢量图 fail-open 治理**：`_redact_wmf_buffer` / `_redact_emf_buffer` 解析失败时
+**不再静默返回原缓冲区**（那会让「图里的文字没被处理」与「图里没有文字」外部
+不可区分），改为抛 `MetafileParseError` → 登记人工检查 + `metafile_parse` 降级事件
+→ 进入 `manifest.degradations` 与批量报告，退出码如实反映「未脱敏」。
 
 ## 项目结构
 
@@ -497,8 +555,14 @@ doc-redact-project/
 ├── SKILL.md             # Agent 技能包注册入口（YAML frontmatter）
 ├── LICENSE              # MIT + 第三方组件许可说明
 ├── requirements.txt     # 运行时依赖（唯一来源）
-├── requirements-dev.txt # 开发/测试依赖
-├── .github/workflows/   # CI 流水线（lint / unit / gate / install-check）
+├── requirements-dev.txt # 开发/测试依赖（含 ruff / mypy / pytest-cov）
+├── pyproject.toml       # 工程工具配置（ruff / mypy / pytest / coverage）
+├── quality/             # 质量门禁配置（基线 + 覆盖率阈值）
+│   ├── baselines/       # ruff / mypy / 裸 except 的存量基线（ratchet 口径）
+│   └── coverage_thresholds.json
+├── docs/quality/        # 变更影响面报告（八项指标前后对比）
+├── .github/workflows/   # CI 流水线（lint / static / coverage / impact /
+│                        #   unit / gate / install-check / lock / ruleset）
 ├── scripts/
 │   ├── config.json      # 全局配置（LLM / 规则 / 批处理参数）
 │   ├── pipeline.py      # 统一入口 / 批量处理 / 断点续传
