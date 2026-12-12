@@ -1017,7 +1017,7 @@ address → english → role → anchor → plain_list → list_continuation）�
   现 XX 后以机构/单位后缀（银行/支行/分行/营业部/分理处/公司/中心/学校/
   学院/大学/医院/集团/研究院）开头时跳过合并；行政后缀（镇/村/路/县等）
   不纳入，`黄XX镇→XXX` 既有修复场景保持
-- **R-⑲ 「成立」加入常用词保护**：附带发现——`自郑州银行成立`→`自XX银行XXX`
+- **R-⑲ 「成立」加入常用词保护**：附带发现——`自示例甲银行成立`→`自XX银行XXX`
   （成(姓)+立(名池)误判），加入 EXCLUDED_COMMON_WORDS 后转正
 - 对 Issue 建议①（规则前置）的评估：前提不成立——银行规则本就先于姓名规则
   执行，主犯是其后的恢复段；建议②（右边界负查域）有 R-F 回溯降级教训，不采纳
@@ -1033,7 +1033,7 @@ address → english → role → anchor → plain_list → list_continuation）�
 ### 修复（响应 Issue #13，贡献者：陈黎）
 - **R-⑬ 文件名脱敏统一（问题一）**：抽公共 `redact_filename_stem()`（规则脱敏 +
   8 位日期戳 → YYYYMMDD），`redact_word/excel/ppt/image` 单文件 CLI 与批量入口
-  `pipeline.py` 统一走同一实现——此前 CLI 默认输出名保留"郑州银行"等敏感词，
+  `pipeline.py` 统一走同一实现——此前 CLI 默认输出名保留"示例甲银行"等敏感词，
   属元数据泄漏（正文已脱敏、文件名仍留客户名）。用户显式传 output_path 时不改写
 - **R-⑭ 字符池系统性补全（问题二）**：`name_pool` 317→379、`surname_pool`
   237→414。**逐字足迹评估**：对 257 个候选字逐个在五份基线语料上度量"新增命中"，

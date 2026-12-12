@@ -121,13 +121,22 @@ def test_local_phone_excluded():
 # ---------------------------------------------------------------------------
 
 def test_bank_names_configured():
-    """config.bank_names 中的精确银行名 → XX银行"""
-    for bank in ("郑州银行", "海峡银行", "中原银行"):
-        src = f"{bank}新一代项目"
-        out = cr.apply_redactions(src)
-        assert bank not in out, f"{bank} 未脱敏：{out!r}"
-        assert "XX银行" in out, f"{bank} 占位符不对：{out!r}"
-    print("✅ bank_names: 郑州/海峡/中原银行 全部转正")
+    """配置化银行名单（bank_names / bank_names_file）中的精确银行名 → XX银行
+
+    【Issue #88】仓库内不保留真实目标机构名：config.json 的 bank_names 已清空，
+    改由外部文件或环境变量注入；本用例用**中性占位名**注入以覆盖配置驱动路径。
+    """
+    neutral = ("示例甲银行", "示例乙银行", "示例丙银行")
+    _use_config({"bank_names": list(neutral)})
+    try:
+        for bank in neutral:
+            src = f"{bank}新一代项目"
+            out = cr.apply_redactions(src)
+            assert bank not in out, f"{bank} 未脱敏：{out!r}"
+            assert "XX银行" in out, f"{bank} 占位符不对：{out!r}"
+    finally:
+        _restore_config()
+    print("✅ bank_names: 示例甲/乙/丙银行 全部转正")
 
 
 def test_bank_generic_and_biz_keep():
@@ -282,12 +291,16 @@ def test_counted_api():
 
 def test_filename_stem():
     """文件名脱敏：银行名 → XX银行，8 位日期戳 → YYYYMMDD"""
-    s1 = cr.redact_filename_stem("郑州银行新核心项目_启动会材料V0.6-20260901")
-    assert "郑州银行" not in s1 and "XX银行" in s1, f"文件名银行名未脱敏：{s1!r}"
-    assert "YYYYMMDD" in s1, f"文件名日期戳未脱敏：{s1!r}"
-    s2 = cr.redact_filename_stem("海峡银行周例会（20260901）V1.0.0")
-    assert "海峡银行" not in s2 and "XX银行" in s2, f"文件名银行名未脱敏：{s2!r}"
-    assert "YYYYMMDD" in s2, f"文件名日期戳未脱敏：{s2!r}"
+    _use_config({"bank_names": ["示例甲银行", "示例乙银行"]})
+    try:
+        s1 = cr.redact_filename_stem("示例甲银行新核心项目_启动会材料V0.6-20260901")
+        assert "示例甲银行" not in s1 and "XX银行" in s1, f"文件名银行名未脱敏：{s1!r}"
+        assert "YYYYMMDD" in s1, f"文件名日期戳未脱敏：{s1!r}"
+        s2 = cr.redact_filename_stem("示例乙银行周例会（20260901）V1.0.0")
+        assert "示例乙银行" not in s2 and "XX银行" in s2, f"文件名银行名未脱敏：{s2!r}"
+        assert "YYYYMMDD" in s2, f"文件名日期戳未脱敏：{s2!r}"
+    finally:
+        _restore_config()
     print(f"✅ filename_stem: {s1!r} / {s2!r}")
 
 

@@ -9,9 +9,9 @@ redact_llm.py - LLM 语义增强脱敏模块
 使用方式：
     from redact_llm import LLMRedactor
     redactor = LLMRedactor(api_key=os.environ.get("OPENAI_API_KEY"))
-    replacements = redactor.analyze_text("郑州银行总体组刘主任负责运营工作")
+    replacements = redactor.analyze_text("示例甲银行总体组刘主任负责运营工作")
     # → [
-    #     ("郑州银行", "XX银行", "银行名"),
+    #     ("示例甲银行", "XX银行", "银行名"),
     #     ("总体组",   None,     "组织名-保留"),   # None=不脱敏
     #     ("刘主任",   "XXX",    "人名"),
     #     ("运营",     "XXXX",   "组织名"),

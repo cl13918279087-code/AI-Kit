@@ -22,12 +22,12 @@ logger = logging.getLogger("llm_client")
 # ============================================================
 
 DEMO_MANIFEST_RESPONSES = [
-    # 模拟福建海峡银行文档的 LLM 识别结果
+    # 模拟示例丁银行文档的 LLM 识别结果
     {
         "bank_names": [
-            {"text": "福建海峡银行", "replacement": "福建XX银行", "confidence": 0.98,
+            {"text": "示例丁银行", "replacement": "福建XX银行", "confidence": 0.98,
              "category": "bank_name_full", "evidence": "银行全称"},
-            {"text": "海峡银行", "replacement": "XX银行", "confidence": 0.97,
+            {"text": "示例乙银行", "replacement": "XX银行", "confidence": 0.97,
              "category": "bank_name_abbr", "evidence": "简称，前面有总行信息技术部"},
             {"text": "福州分行", "replacement": "XX分行", "confidence": 0.91,
              "category": "bank_branch", "evidence": "分行名称"},
@@ -91,7 +91,7 @@ DEMO_MANIFEST_RESPONSES = [
         "accounts": [],
         "emails": [],
         "unresolved": [
-            {"text": "福建海峡银行新核心建设项目组", "confidence": 0.55,
+            {"text": "示例丁银行新核心建设项目组", "confidence": 0.55,
              "reason": "机构全称过长，脱敏为'XX银行新核心建设项目组'更合适"}
         ]
     }

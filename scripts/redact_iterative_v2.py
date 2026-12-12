@@ -44,23 +44,23 @@ TEMP_DIR = Path(tempfile.mkdtemp(prefix="redact_iter_"))
 # 6组文件配置
 FILE_GROUPS = [
     {
-        "name": "郑州银行新核心项目启动会材料",
+        "name": "示例甲银行新核心项目启动会材料",
         "id": "group1",
-        "original": "郑州银行新核心项目_启动会材料V0.6-20170308.pptx",
+        "original": "示例甲银行新核心项目_启动会材料V0.6-20170308.pptx",
         "standard": "XX银行新核心项目_启动会材料V0.6-20170308_脱敏标准版.pptx",
         "ext": "pptx",
     },
     {
-        "name": "郑州银行新一代信息系统差异分析启动会",
+        "name": "示例甲银行新一代信息系统差异分析启动会",
         "id": "group2",
-        "original": "郑州银行新一代信息系统建设项目文档_差异分析启动会.docx",
+        "original": "示例甲银行新一代信息系统建设项目文档_差异分析启动会.docx",
         "standard": "XX银行新一代信息系统建设项目文档_差异分析启动会_脱敏标准版.docx",
         "ext": "docx",
     },
     {
-        "name": "福建海峡银行业务演练切换操作指南",
+        "name": "示例丁银行业务演练切换操作指南",
         "id": "group3",
-        "original": "福建海峡银行新核心项目第四轮业务演练切换操作指南V0.2.doc",
+        "original": "示例丁银行新核心项目第四轮业务演练切换操作指南V0.2.doc",
         "standard": "XX银行新核心项目第四轮业务演练切换操作指南V0.2_脱敏标准版.doc",
         "ext": "doc",
     },

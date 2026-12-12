@@ -870,7 +870,7 @@ EXCLUDED_COMMON_WORDS: set = {
     "用户名", "用户", "账号", "账户",
     "总行支持人员", "联系人", "负责人",
     "牵头行", "主办行", "参加行",
-    # 地理词（需上下文判断，"台湾海峡"保留，"海峡银行"触发替换）
+    # 地理词（需上下文判断，"台湾海峡"保留，"示例乙银行"触发替换）
     "台湾海峡", "海峡两岸", "海峡地区",
     # 常见二字词（Rule A 误捕防护：姓氏+常用字构成的非姓名词）
     # 姓+名用字池中的字 → 但整体非姓名（如"骨干"/"成功"/"创业"等）
@@ -2635,11 +2635,15 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
         rep.get("DATE_YEAR_ONLY", "YYYY年")
     ))
 
-    # ---------- 11. 银行名称（从配置动态加载，完全动态化） ----------
+    # ---------- 11. 银行名称 ----------
+    # Issue #88（仓库敏感词治理）：通用银行规则（11c 兜底 / 11b 分支行 / D-12 前缀豁免 /
+    #   D9 前导词剥离 / 11d 地名）**无条件生效**；仅「配置化银行专名 pattern」与
+    #   「分行支名前缀表」受 bank_names 驱动。
+    #   若整段银行通道被 'if bank_names:' 包裹，则内联名单外置后银行名会全面漏脱。
+    # D-12（Issue #74）：配置化银行名单（专名）集合——
+    #   前缀豁免（D-12）不得让这些专名漏脱。
+    _BANK_CONFIG_NAMES = {b for b in bank_names if b}
     if bank_names:
-        # D-12（Issue #74）：配置化银行名单（专名）集合——
-        #   前缀豁免（D-12）不得让这些专名漏脱。
-        _BANK_CONFIG_NAMES = {b for b in bank_names if b}
         # 动态提取所有银行名前缀，按长度降序排列确保长匹配优先
         prefixes_raw = []
         for b in bank_names:
@@ -2663,314 +2667,315 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
                 rep.get("BANK", "XX银行")
             ))
 
-        # ---------- 11c. 银行名称兜底（R3，2026-09-06） ----------
-        # 白名单外的银行名（如"宁夏银行"）此前不被命中，反被姓名规则截胡为"宁XXX行"。
-        # 通用模式：2-6个汉字 + 银行。占位符"XX银行"的前缀为非汉字字符，不会二次命中。
-        # R-㉓（v1.3.9，响应 Issue #15-C4，赵辉）：增加五层误伤防护
-        #   1. 泛称表 BANK_GENERIC_KEEP（如"人民银行""开户银行"等30+不脱）
-        #   2. 集合表述 BANK_COLLECTIVE_RE（"全省农商银行"等不脱）
-        #   3. 业务系统/业态词 BANK_BIZ_SYSTEM_RE（"微信银行""远程视频银行"等不脱）
-        #   4. "的银行"口号守卫（"一农民致富的银行"不脱）
-        #   5. 占位符自保护 X{1,10}银行（防字母规则二次击中）
+    # ---------- 11c. 银行名称兜底（R3，2026-09-06） ----------
+    # 白名单外的银行名（如"宁夏银行"）此前不被命中，反被姓名规则截胡为"宁XXX行"。
+    # 通用模式：2-6个汉字 + 银行。占位符"XX银行"的前缀为非汉字字符，不会二次命中。
+    # R-㉓（v1.3.9，响应 Issue #15-C4，赵辉）：增加五层误伤防护
+    #   1. 泛称表 BANK_GENERIC_KEEP（如"人民银行""开户银行"等30+不脱）
+    #   2. 集合表述 BANK_COLLECTIVE_RE（"全省农商银行"等不脱）
+    #   3. 业务系统/业态词 BANK_BIZ_SYSTEM_RE（"微信银行""远程视频银行"等不脱）
+    #   4. "的银行"口号守卫（"一农民致富的银行"不脱）
+    #   5. 占位符自保护 X{1,10}银行（防字母规则二次击中）
 
-        # D4（赵辉，第3批，2026-10-08）：品牌词内嵌——行品牌词（云南红塔/富滇等）
-        # 品牌词不完整含"银行"，须独立处理。保留地名前两字（红塔→红XX）
-        _BANK_BRAND_RE = re.compile(
-            r'(?:(?:(?:云南)?(?:红塔|富滇)|(?:广西)?(?:北部湾|桂林|柳州)|'
-            r'(?:重庆)?(?:三峡|富民)|(?:四川)?(?:天府|攀枝花)|(?:贵州)?(?:茅台|'
-            r'贵阳)|(?:浙江)?(?:泰隆|民泰|稠州)|(?:江苏)?(?:江南|紫金|苏州|'
-            r'长江)|(?:安徽)?(?:徽商|新安)|(?:山东)?(?:齐商|青岛)|(?:河南)?(?:'
-            r'郑州|中原)|(?:河北)?(?:河北|沧州)|(?:山西)?(?:晋商|晋城)|(?:'
-            r'内蒙古)?(?:内蒙古)|(?:辽宁)?(?:盛京|大连)|(?:吉林)?(?:吉林|'
-            r'长春)|(?:黑龙江)?(?:黑龙江|哈尔滨)|(?:福建)?(?:福建|海峡|'
-            r'厦门)|(?:江西)?(?:江西|赣州)|(?:湖北)?(?:湖北|汉口)|(?:湖南)?(?:'
-            r'湖南|长沙)|(?:广东)?(?:广东|广州|深圳|东莞|珠海)|(?:海南)?(?:'
-            r'海南|海口)|(?:贵州)?(?:贵州)|(?:云南)?(?:云南)))(?!银行)'
-        )
-        def _bank_brand_repl(m):
-            brand = m.group(0)
-            # §3.3（Issue #53）：品牌地名处在「机构链」中时必须让位给地址通道，
-            #   否则机构链被从中间切开（深圳高新北支行网点 → 深圳XX高新北支行网点）。
-            #   让位后由地址通道整体收拢 → XX支行网点（保留机构类型后缀）。
-            if _in_institution_chain(m.string, m.end()):
-                return m.group(0)
-            # D-11（Issue #63 验收项）：地名整词保护表命中 → 保留原文。
-            #   「长江」作为「江苏长江商业银行」的品牌词被本规则改写为「长江XX」，
-            #   但在普通词「长江大桥」中它只是地名通名，改写会造成
-            #   「长XXX桥」这类误伤（既有缺陷，本次一并修复）。
-            if _is_protected_by_place_guard(m.string, m.start(), m.end()):
-                return m.group(0)
-            # D-12（Issue #74，通用规则）：G4 整词保护表命中品牌词 → 保留原文。
-            #   「身份认证平台厦门银联接入三方测试环境」中的「厦门」是
-            #   「厦门银联」联合体品牌的前缀，被品牌规则切开成「厦XXX联」，
-            #   属于业务术语被误遮。G4 采用**重叠**语义（与地址通道 G4-c 一致）：
-            #   保护词「厦门银联」与品牌片段「厦门」相交即判定为业务术语。
-            #   真名安全：G4 表入库时已与 D16 全名库 / 金标双向互斥。
-            if _is_overlapped_by_common_word_guard(m.string, m.start(), m.end()):
-                return m.group(0)
-            return brand[:2] + "XX"
-        patterns.append((_BANK_BRAND_RE, _bank_brand_repl))
-        _BANK_GENERIC_KEEP = {
-            "人民银行", "商业银行", "开户银行", "各农商银行", "各农村商业银行",
-            "各信用社", "各农村合作银行", "各合作银行", "村镇银行", "各村镇银行",
-            "农商银行", "农村商业银行", "农信社", "农村信用合作社", "农村合作银行",
-            "各政策性银行", "政策性银行", "国有大型银行", "国有商业银行",
-            "股份制银行", "股份制商业银行", "城市商业银行", "城市合作银行",
-            "外资银行", "合资银行", "民营银行", "直销银行", "互联网银行",
-            "虚拟银行", "手机银行", "网上银行", "电话银行", "视频银行",
-            "远程银行", "数字银行", "智慧银行", "云银行", "开放银行",
-            # D13（赵辉，第6批，2026-10-09）：业态词保留表扩充——"个人"前缀
-            # "个人银行账户报送系统"整体保留；"个人商业银行客户"中"个人商业银行"保留
-            "个人银行", "个人商业银行",
-        }
-        _BANK_COLLECTIVE_RE = re.compile(
-            r"(全省|全辖|辖内|各级|各)(农商|农村商业|农信|农合)(银行|行)"
-        )
-        _BANK_BIZ_SYSTEM_RE = re.compile(
-            r"(微信|视频|远程|电话|手机|网上|直销|数字|智慧|云|个人|电子)(?=银行)"
-        )
-        _BANK_DEPT_SUFFIX_RE = re.compile(
-            r"[\u4e00-\u9fa5]{2,6}银行[部处科局]"
-        )
+    # D4（赵辉，第3批，2026-10-08）：品牌词内嵌——行品牌词（云南红塔/富滇等）
+    # 品牌词不完整含"银行"，须独立处理。保留地名前两字（红塔→红XX）
+    _BANK_BRAND_RE = re.compile(
+        r'(?:(?:(?:云南)?(?:红塔|富滇)|(?:广西)?(?:北部湾|桂林|柳州)|'
+        r'(?:重庆)?(?:三峡|富民)|(?:四川)?(?:天府|攀枝花)|(?:贵州)?(?:茅台|'
+        r'贵阳)|(?:浙江)?(?:泰隆|民泰|稠州)|(?:江苏)?(?:江南|紫金|苏州|'
+        r'长江)|(?:安徽)?(?:徽商|新安)|(?:山东)?(?:齐商|青岛)|(?:河南)?(?:'
+        r'郑州|中原)|(?:河北)?(?:河北|沧州)|(?:山西)?(?:晋商|晋城)|(?:'
+        r'内蒙古)?(?:内蒙古)|(?:辽宁)?(?:盛京|大连)|(?:吉林)?(?:吉林|'
+        r'长春)|(?:黑龙江)?(?:黑龙江|哈尔滨)|(?:福建)?(?:福建|海峡|'
+        r'厦门)|(?:江西)?(?:江西|赣州)|(?:湖北)?(?:湖北|汉口)|(?:湖南)?(?:'
+        r'湖南|长沙)|(?:广东)?(?:广东|广州|深圳|东莞|珠海)|(?:海南)?(?:'
+        r'海南|海口)|(?:贵州)?(?:贵州)|(?:云南)?(?:云南)))(?!银行)'
+    )
+    def _bank_brand_repl(m):
+        brand = m.group(0)
+        # §3.3（Issue #53）：品牌地名处在「机构链」中时必须让位给地址通道，
+        #   否则机构链被从中间切开（深圳高新北支行网点 → 深圳XX高新北支行网点）。
+        #   让位后由地址通道整体收拢 → XX支行网点（保留机构类型后缀）。
+        if _in_institution_chain(m.string, m.end()):
+            return m.group(0)
+        # D-11（Issue #63 验收项）：地名整词保护表命中 → 保留原文。
+        #   「长江」作为「江苏长江商业银行」的品牌词被本规则改写为「长江XX」，
+        #   但在普通词「长江大桥」中它只是地名通名，改写会造成
+        #   「长XXX桥」这类误伤（既有缺陷，本次一并修复）。
+        if _is_protected_by_place_guard(m.string, m.start(), m.end()):
+            return m.group(0)
+        # D-12（Issue #74，通用规则）：G4 整词保护表命中品牌词 → 保留原文。
+        #   「身份认证平台厦门银联接入三方测试环境」中的「厦门」是
+        #   「厦门银联」联合体品牌的前缀，被品牌规则切开成「厦XXX联」，
+        #   属于业务术语被误遮。G4 采用**重叠**语义（与地址通道 G4-c 一致）：
+        #   保护词「厦门银联」与品牌片段「厦门」相交即判定为业务术语。
+        #   真名安全：G4 表入库时已与 D16 全名库 / 金标双向互斥。
+        if _is_overlapped_by_common_word_guard(m.string, m.start(), m.end()):
+            return m.group(0)
+        return brand[:2] + "XX"
+    patterns.append((_BANK_BRAND_RE, _bank_brand_repl))
+    _BANK_GENERIC_KEEP = {
+        "人民银行", "商业银行", "开户银行", "各农商银行", "各农村商业银行",
+        "各信用社", "各农村合作银行", "各合作银行", "村镇银行", "各村镇银行",
+        "农商银行", "农村商业银行", "农信社", "农村信用合作社", "农村合作银行",
+        "各政策性银行", "政策性银行", "国有大型银行", "国有商业银行",
+        "股份制银行", "股份制商业银行", "城市商业银行", "城市合作银行",
+        "外资银行", "合资银行", "民营银行", "直销银行", "互联网银行",
+        "虚拟银行", "手机银行", "网上银行", "电话银行", "视频银行",
+        "远程银行", "数字银行", "智慧银行", "云银行", "开放银行",
+        # D13（赵辉，第6批，2026-10-09）：业态词保留表扩充——"个人"前缀
+        # "个人银行账户报送系统"整体保留；"个人商业银行客户"中"个人商业银行"保留
+        "个人银行", "个人商业银行",
+    }
+    _BANK_COLLECTIVE_RE = re.compile(
+        r"(全省|全辖|辖内|各级|各)(农商|农村商业|农信|农合)(银行|行)"
+    )
+    _BANK_BIZ_SYSTEM_RE = re.compile(
+        r"(微信|视频|远程|电话|手机|网上|直销|数字|智慧|云|个人|电子)(?=银行)"
+    )
+    _BANK_DEPT_SUFFIX_RE = re.compile(
+        r"[\u4e00-\u9fa5]{2,6}银行[部处科局]"
+    )
 
-        # ---- D10（赵辉，第6批，2026-10-09）：机构泛称收尾守卫
-        # "业务条线及分支行" 被整段吞成"XX支行"；前缀以"分/总"收尾视为泛称保留
-        # _GENERIC_ORG_PREFIX 放银行通用守卫之前（先泛称保护，再银行脱敏）
-        _GENERIC_ORG_PREFIX = {
-            "总分", "总分行", "分支", "分行", "总行",
-            "各分行", "各支行", "各营业部", "各网点",
-            "分支机构", "分支行", "分支行人员",
-        }
-        _GENERIC_ORG_PREFIX_RE = re.compile(
-            r"(?:^|(?<=[，。、；：？！—…～\s()（）【】《》『』「」,，/]))(?:"
-            + "|".join(re.escape(p) for p in sorted(_GENERIC_ORG_PREFIX, key=len, reverse=True))
-            + r")"
-        )
+    # ---- D10（赵辉，第6批，2026-10-09）：机构泛称收尾守卫
+    # "业务条线及分支行" 被整段吞成"XX支行"；前缀以"分/总"收尾视为泛称保留
+    # _GENERIC_ORG_PREFIX 放银行通用守卫之前（先泛称保护，再银行脱敏）
+    _GENERIC_ORG_PREFIX = {
+        "总分", "总分行", "分支", "分行", "总行",
+        "各分行", "各支行", "各营业部", "各网点",
+        "分支机构", "分支行", "分支行人员",
+    }
+    _GENERIC_ORG_PREFIX_RE = re.compile(
+        r"(?:^|(?<=[，。、；：？！—…～\s()（）【】《》『』「」,，/]))(?:"
+        + "|".join(re.escape(p) for p in sorted(_GENERIC_ORG_PREFIX, key=len, reverse=True))
+        + r")"
+    )
 
-        # ---- D9（赵辉，第6批，2026-10-09）：银行名兜底的「前导词剥离」
-        # "稳定性等指标是否满足红塔银行"贪婪吞掉"是否满足红塔银行"整段
-        # 前导词：句法功能词（是否/满足/针对/依托/…）在银行名前时先剥离再脱敏
-        _BANK_LEAD_WORDS = {
-            "是否", "满足", "针对", "依托", "通过", "依据", "根据",
-            "鉴于", "按照", "遵照", "参照", "参考", "包括", "涵盖",
-            "涉及", "关联", "相关", "配合", "围绕", "推进", "落实",
-            "保障", "服务", "支持", "对接", "深化", "强化", "加强",
-        }
-        _BANK_LEAD_RE = re.compile(
-            r"(?:"
-            + "|".join(re.escape(w) for w in sorted(_BANK_LEAD_WORDS, key=len, reverse=True))
-            + r")(?=[一-龥a-zA-Z])"
-        )
+    # ---- D9（赵辉，第6批，2026-10-09）：银行名兜底的「前导词剥离」
+    # "稳定性等指标是否满足红塔银行"贪婪吞掉"是否满足红塔银行"整段
+    # 前导词：句法功能词（是否/满足/针对/依托/…）在银行名前时先剥离再脱敏
+    _BANK_LEAD_WORDS = {
+        "是否", "满足", "针对", "依托", "通过", "依据", "根据",
+        "鉴于", "按照", "遵照", "参照", "参考", "包括", "涵盖",
+        "涉及", "关联", "相关", "配合", "围绕", "推进", "落实",
+        "保障", "服务", "支持", "对接", "深化", "强化", "加强",
+    }
+    _BANK_LEAD_RE = re.compile(
+        r"(?:"
+        + "|".join(re.escape(w) for w in sorted(_BANK_LEAD_WORDS, key=len, reverse=True))
+        + r")(?=[一-龥a-zA-Z])"
+    )
 
-        # ---- G8（Issue #51，真实业务语料实测）：银行名「业务修饰词」守卫
-        #
-        # 问题：贪婪模式 [汉字]{2,6}银行 会把**业务修饰语**当成银行名的一部分：
-        #   "资深银行大型项目管理员" → 脱成 "XX银行大型项目管理员"（"资深"被吞）
-        #   "检索目标银行同业实践"     → "XX银行同业实践"（"检索目标"被吞）
-        #   "须符合银行监管要求"       → "XX银行监管要求"（"须符合"被吞）
-        #   "结合某股份制银行项目"     → "XX银行项目"（"结合某股份制"被吞）
-        # 根因：银行名的合法前缀是**地名/字号**（宁波/郑州/中原/海峡），
-        #   而「资深」「检索目标」「评估对」「须符合」「制定」「凭借在」等是
-        #   业务修饰语，出现在银行名前时说明这个「银行」是**泛称**而非专名。
-        # 「股份制银行」本身即泛称（不是某家具体银行），一并保留。
-        _BANK_MODIFIER_WORDS = {
-            # 业务动作/状态修饰
-            "资深", "检索", "评估", "符合", "制定", "支撑", "凭借",
-            "识别", "移入", "面向", "涉及", "服务", "配套", "实施",
-            "运营", "管理", "监管", "风控", "咨询", "顾问", "专业",
-            # 名词性修饰
-            "目标", "股份制", "综合", "业务", "系统", "核心", "数字",
-            "智慧", "手机", "电子", "网上", "直销", "个人", "远程",
-            "微信", "视频", "电话", "大型", "小型", "中型", "国有",
-            "地方", "民营", "外资", "区域", "跨域", "跨行", "本行",
-            "他行", "全行", "重点", "战略",
-        }
-        _BANK_MODIFIER_RE = re.compile(
-            "(?:" + "|".join(re.escape(w) for w in
-                             sorted(_BANK_MODIFIER_WORDS, key=len, reverse=True)) + ")"
-        )
+    # ---- G8（Issue #51，真实业务语料实测）：银行名「业务修饰词」守卫
+    #
+    # 问题：贪婪模式 [汉字]{2,6}银行 会把**业务修饰语**当成银行名的一部分：
+    #   "资深银行大型项目管理员" → 脱成 "XX银行大型项目管理员"（"资深"被吞）
+    #   "检索目标银行同业实践"     → "XX银行同业实践"（"检索目标"被吞）
+    #   "须符合银行监管要求"       → "XX银行监管要求"（"须符合"被吞）
+    #   "结合某股份制银行项目"     → "XX银行项目"（"结合某股份制"被吞）
+    # 根因：银行名的合法前缀是**地名/字号**（宁波/郑州/中原/海峡），
+    #   而「资深」「检索目标」「评估对」「须符合」「制定」「凭借在」等是
+    #   业务修饰语，出现在银行名前时说明这个「银行」是**泛称**而非专名。
+    # 「股份制银行」本身即泛称（不是某家具体银行），一并保留。
+    _BANK_MODIFIER_WORDS = {
+        # 业务动作/状态修饰
+        "资深", "检索", "评估", "符合", "制定", "支撑", "凭借",
+        "识别", "移入", "面向", "涉及", "服务", "配套", "实施",
+        "运营", "管理", "监管", "风控", "咨询", "顾问", "专业",
+        # 名词性修饰
+        "目标", "股份制", "综合", "业务", "系统", "核心", "数字",
+        "智慧", "手机", "电子", "网上", "直销", "个人", "远程",
+        "微信", "视频", "电话", "大型", "小型", "中型", "国有",
+        "地方", "民营", "外资", "区域", "跨域", "跨行", "本行",
+        "他行", "全行", "重点", "战略",
+    }
+    _BANK_MODIFIER_RE = re.compile(
+        "(?:" + "|".join(re.escape(w) for w in
+                         sorted(_BANK_MODIFIER_WORDS, key=len, reverse=True)) + ")"
+    )
 
-        def _bank_generic_guard(text: str) -> bool:
-            """判断文本是否命中银行名防护层，是则不脱"""
-            if text in _BANK_GENERIC_KEEP:
-                return True
-            if _BANK_COLLECTIVE_RE.search(text):
-                return True
-            if _BANK_BIZ_SYSTEM_RE.search(text):
-                return True
-            if _BANK_DEPT_SUFFIX_RE.fullmatch(text):
-                return True
-            # D10（赵辉，第6批，2026-10-09）：机构泛称收尾守卫（"总分/分支行"等泛称保留）
-            # 检查匹配前1-3字是否与本字组合成泛称前缀（如"总分分行"、"分支行"）
-            if _GENERIC_ORG_PREFIX_RE.search(text):
-                return True
-            # "的银行"口号守卫（前面是助词/逗号/句号等，上游实证农芯末页"一农民致富的银行"）
-            if text.endswith("的银行"):
-                return True
-            # 占位符自保护：X{1,10}银行（防字母银行名规则二次击中）
-            if re.fullmatch(r"X{1,10}银行", text):
-                return True
-            # G8（Issue #51，真实业务语料实测）：业务修饰词守卫
-            # 银行名的合法前缀是**地名/字号**（宁波/郑州/中原/海峡），
-            # 而「资深」「检索目标」「评估对」「须符合」「制定」「凭借在」等是
-            # 业务修饰语，出现在银行名前说明这个「银行」是**泛称**而非专名。
-            if _BANK_MODIFIER_RE.search(text[:-2]):
-                return True
-            return False
-
-        # D-12（Issue #74，通用规则）：银行名前缀与 G4 整词保护表相交 → 保留原文
-        #
+    def _bank_generic_guard(text: str) -> bool:
+        """判断文本是否命中银行名防护层，是则不脱"""
+        if text in _BANK_GENERIC_KEEP:
+            return True
+        if _BANK_COLLECTIVE_RE.search(text):
+            return True
+        if _BANK_BIZ_SYSTEM_RE.search(text):
+            return True
+        if _BANK_DEPT_SUFFIX_RE.fullmatch(text):
+            return True
+        # D10（赵辉，第6批，2026-10-09）：机构泛称收尾守卫（"总分/分支行"等泛称保留）
+        # 检查匹配前1-3字是否与本字组合成泛称前缀（如"总分分行"、"分支行"）
+        if _GENERIC_ORG_PREFIX_RE.search(text):
+            return True
+        # "的银行"口号守卫（前面是助词/逗号/句号等，上游实证农芯末页"一农民致富的银行"）
+        if text.endswith("的银行"):
+            return True
+        # 占位符自保护：X{1,10}银行（防字母银行名规则二次击中）
+        if re.fullmatch(r"X{1,10}银行", text):
+            return True
+        # G8（Issue #51，真实业务语料实测）：业务修饰词守卫
         # 银行名的合法前缀是**地名/字号**（宁波/郑州/中原/海峡），
-        # 而「发起开立」「自助」「模拟活期」等是**业务修饰语/泛称**，
-        # 出现在「银行」前说明这个「银行」是泛称（自助银行、其中银行卡），
-        # 不应被兜底规则 `[汉字]{2,6}银行` 连同前缀整体吞掉。
-        #   "配合发起开立银行承兑汇票的演练" → 旧："配合XX银行承兑汇票的演练"
-        #   "改造39A04自助银行ATM"           → 旧："改造39A04XX银行ATM"
-        # 判定采用**重叠**语义（与地址通道 G4-c 一致）：保护词出现在前缀区间内即豁免。
-        # 真名安全：G4 表入库时已与 D16 全名库 / #55 词典 / 金标双向互斥；
-        #           配置化银行名单（bank_names）为**专名**，显式豁免本规则。
-        def _bank_prefix_guard_hit(text: str, start: int, matched: str) -> bool:
-            words = _get_common_word_guards()
-            if not words:
-                return False
-            prefix_len = len(matched) - 2  # 去掉尾部「银行」
-            if prefix_len <= 0:
-                return False
-            end = start + prefix_len
-            for w in words:
-                if len(w) < 2:
-                    continue
-                idx = text.find(w, max(0, start - 2))
-                while idx >= 0:
-                    if idx >= end:
-                        break
-                    ws, we = idx, idx + len(w)
-                    if ws < end and start < we:
-                        return True
-                    idx = text.find(w, idx + 1)
-            return False
+        # 而「资深」「检索目标」「评估对」「须符合」「制定」「凭借在」等是
+        # 业务修饰语，出现在银行名前说明这个「银行」是**泛称**而非专名。
+        if _BANK_MODIFIER_RE.search(text[:-2]):
+            return True
+        return False
 
-        # D9（赵辉，第6批，2026-10-09）：银行名前导词剥离
-        # 贪婪模式 [汉字]{2,6}银行 会吞掉前导句法词（如"满足红塔银行"→吞"满足"）
-        # 修复：若匹配长度 > 4，先逐个剥离前导词，只保留真实地名前缀
-        #       同时保留前导词，只脱银行名部分（"是否满足红塔银行" → "是否满足XX银行"）
-        def _bank_name_repl(m):
-            matched = m.group(0)
-            # 1. 整体是否受泛称/业态保护
-            if _bank_generic_guard(matched):
-                return matched
-            # 1b. D-12（Issue #74）：配置化银行名单为专名，不受前缀豁免影响
-            if matched in _BANK_CONFIG_NAMES:
-                return rep.get("BANK", "XX银行")
-            # 1c. D-12（Issue #74）：前缀命中 G4 整词保护表 → 整体保留
-            if _bank_prefix_guard_hit(m.string, m.start(), matched):
-                return matched
-            # 2. D10（赵辉，第6批）：泛称复合词检查——
-            #    核心规则："分行"/"支行"被"分支"/"各"/"总"修饰时是泛称，不脱
-            #    注意：[汉字]{2,6}银行 贪婪匹配得到：
-            #      "各分行银行"（而非"分行银行"）、"条线及分支行银行"（而非"分行银行"）
-            #    窗口：取原文本中 match 起点前最多6字 + matched 整体，
-            #      在此窗口内找分行/支行，然后检查其前面1-3字是否形成泛称前缀
-            #    "各分行银行自行处理"：m.start()=0 → 窗口="各分行银行"；
-            #      idx=1(分行)，window[max(0,1-3):1]="各" → "各分行" in _GENERIC_ORG_PREFIX ✓
-            #    "业务条线及分支行银行"：m.start()=2 → 窗口="业务条线及分支行银行"；
-            #      idx=6(分行)，window[3:6]="及分支" → "分支行"不在
-            #      window[1:6]="线及分支" → "分支行"不在
-            #      window[0:6]="业务条线及分支" → "分支行"不在
-            #      等等，实际上：window="业务条线及分支行银行"（20字），idx=6（分行）
-            #      window[max(0,6-3):6]="及分支"，prefix+分行="分行分行" ✗
-            #      window[max(0,6-2):6]="分支"，prefix+分行="分支分行" ✗
-            #      window[max(0,6-1):6]="支"，prefix+分行="支行" ✗
-            #    "总分行业务银行人员"：m.start()=0 → 窗口="总分行业务银行"；
-            #      idx=1(分行)，window[max(0,1-2):1]="总" → "总分分行" in _GENERIC_ORG_PREFIX ✓
-            window = m.string[max(0, m.start() - 6):m.start()] + matched
-            for suffix in ("分行", "支行"):
-                idx = matched.rfind(suffix)
-                if idx == -1:
-                    continue
-                win_idx = (m.start() - max(0, m.start() - 6)) + idx  # suffix position in window
-                for plen in range(3, 0, -1):
-                    pfx_start = max(0, win_idx - plen)
-                    pfx = window[pfx_start:win_idx]
-                    if pfx + suffix in _GENERIC_ORG_PREFIX:
-                        return matched
-                break  # 找到一个 suffix 就够
-            # 3. D9（赵辉，第6批）：剥离前导词，只脱银行名部分
-            #    保存前导词前缀（用于拼接回最终输出）
-            lead_prefix = ""
-            while True:
-                lead = _BANK_LEAD_RE.search(matched)
-                if not lead:
+    # D-12（Issue #74，通用规则）：银行名前缀与 G4 整词保护表相交 → 保留原文
+    #
+    # 银行名的合法前缀是**地名/字号**（宁波/郑州/中原/海峡），
+    # 而「发起开立」「自助」「模拟活期」等是**业务修饰语/泛称**，
+    # 出现在「银行」前说明这个「银行」是泛称（自助银行、其中银行卡），
+    # 不应被兜底规则 `[汉字]{2,6}银行` 连同前缀整体吞掉。
+    #   "配合发起开立银行承兑汇票的演练" → 旧："配合XX银行承兑汇票的演练"
+    #   "改造39A04自助银行ATM"           → 旧："改造39A04XX银行ATM"
+    # 判定采用**重叠**语义（与地址通道 G4-c 一致）：保护词出现在前缀区间内即豁免。
+    # 真名安全：G4 表入库时已与 D16 全名库 / #55 词典 / 金标双向互斥；
+    #           配置化银行名单（bank_names）为**专名**，显式豁免本规则。
+    def _bank_prefix_guard_hit(text: str, start: int, matched: str) -> bool:
+        words = _get_common_word_guards()
+        if not words:
+            return False
+        prefix_len = len(matched) - 2  # 去掉尾部「银行」
+        if prefix_len <= 0:
+            return False
+        end = start + prefix_len
+        for w in words:
+            if len(w) < 2:
+                continue
+            idx = text.find(w, max(0, start - 2))
+            while idx >= 0:
+                if idx >= end:
                     break
-                lead_start = matched.find(lead.group(0))
-                if lead_start == 0:
-                    # 前导词在开头 → 保存前缀，继续剥离
-                    lead_prefix += matched[:len(lead.group(0))]
-                    matched = matched[len(lead.group(0)):]
-                    if not matched:
-                        return m.group(0)
-                    if _bank_generic_guard(matched):
-                        return m.group(0)
-                    continue
-                # 前导词在中间 → 保留中间部分，只脱银行名
-                matched = matched[lead_start:]
+                ws, we = idx, idx + len(w)
+                if ws < end and start < we:
+                    return True
+                idx = text.find(w, idx + 1)
+        return False
+
+    # D9（赵辉，第6批，2026-10-09）：银行名前导词剥离
+    # 贪婪模式 [汉字]{2,6}银行 会吞掉前导句法词（如"满足红塔银行"→吞"满足"）
+    # 修复：若匹配长度 > 4，先逐个剥离前导词，只保留真实地名前缀
+    #       同时保留前导词，只脱银行名部分（"是否满足红塔银行" → "是否满足XX银行"）
+    def _bank_name_repl(m):
+        matched = m.group(0)
+        # 1. 整体是否受泛称/业态保护
+        if _bank_generic_guard(matched):
+            return matched
+        # 1b. D-12（Issue #74）：配置化银行名单为专名，不受前缀豁免影响
+        if matched in _BANK_CONFIG_NAMES:
+            return rep.get("BANK", "XX银行")
+        # 1c. D-12（Issue #74）：前缀命中 G4 整词保护表 → 整体保留
+        if _bank_prefix_guard_hit(m.string, m.start(), matched):
+            return matched
+        # 2. D10（赵辉，第6批）：泛称复合词检查——
+        #    核心规则："分行"/"支行"被"分支"/"各"/"总"修饰时是泛称，不脱
+        #    注意：[汉字]{2,6}银行 贪婪匹配得到：
+        #      "各分行银行"（而非"分行银行"）、"条线及分支行银行"（而非"分行银行"）
+        #    窗口：取原文本中 match 起点前最多6字 + matched 整体，
+        #      在此窗口内找分行/支行，然后检查其前面1-3字是否形成泛称前缀
+        #    "各分行银行自行处理"：m.start()=0 → 窗口="各分行银行"；
+        #      idx=1(分行)，window[max(0,1-3):1]="各" → "各分行" in _GENERIC_ORG_PREFIX ✓
+        #    "业务条线及分支行银行"：m.start()=2 → 窗口="业务条线及分支行银行"；
+        #      idx=6(分行)，window[3:6]="及分支" → "分支行"不在
+        #      window[1:6]="线及分支" → "分支行"不在
+        #      window[0:6]="业务条线及分支" → "分支行"不在
+        #      等等，实际上：window="业务条线及分支行银行"（20字），idx=6（分行）
+        #      window[max(0,6-3):6]="及分支"，prefix+分行="分行分行" ✗
+        #      window[max(0,6-2):6]="分支"，prefix+分行="分支分行" ✗
+        #      window[max(0,6-1):6]="支"，prefix+分行="支行" ✗
+        #    "总分行业务银行人员"：m.start()=0 → 窗口="总分行业务银行"；
+        #      idx=1(分行)，window[max(0,1-2):1]="总" → "总分分行" in _GENERIC_ORG_PREFIX ✓
+        window = m.string[max(0, m.start() - 6):m.start()] + matched
+        for suffix in ("分行", "支行"):
+            idx = matched.rfind(suffix)
+            if idx == -1:
+                continue
+            win_idx = (m.start() - max(0, m.start() - 6)) + idx  # suffix position in window
+            for plen in range(3, 0, -1):
+                pfx_start = max(0, win_idx - plen)
+                pfx = window[pfx_start:win_idx]
+                if pfx + suffix in _GENERIC_ORG_PREFIX:
+                    return matched
+            break  # 找到一个 suffix 就够
+        # 3. D9（赵辉，第6批）：剥离前导词，只脱银行名部分
+        #    保存前导词前缀（用于拼接回最终输出）
+        lead_prefix = ""
+        while True:
+            lead = _BANK_LEAD_RE.search(matched)
+            if not lead:
+                break
+            lead_start = matched.find(lead.group(0))
+            if lead_start == 0:
+                # 前导词在开头 → 保存前缀，继续剥离
+                lead_prefix += matched[:len(lead.group(0))]
+                matched = matched[len(lead.group(0)):]
+                if not matched:
+                    return m.group(0)
                 if _bank_generic_guard(matched):
                     return m.group(0)
-                break
+                continue
+            # 前导词在中间 → 保留中间部分，只脱银行名
+            matched = matched[lead_start:]
             if _bank_generic_guard(matched):
                 return m.group(0)
-            # D9：返回 前导词 + 脱敏（保留前导词，只脱银行名）
-            if lead_prefix:
-                return lead_prefix + rep.get("BANK", "XX银行")
-            return rep.get("BANK", "XX银行")
+            break
+        if _bank_generic_guard(matched):
+            return m.group(0)
+        # D9：返回 前导词 + 脱敏（保留前导词，只脱银行名）
+        if lead_prefix:
+            return lead_prefix + rep.get("BANK", "XX银行")
+        return rep.get("BANK", "XX银行")
 
-        patterns.append((
-            re.compile(r'[\u4e00-\u9fa5]{2,6}银行'),
-            _bank_name_repl
-        ))
+    patterns.append((
+        re.compile(r'[\u4e00-\u9fa5]{2,6}银行'),
+        _bank_name_repl
+    ))
 
-        # R-㉔（v1.3.9，响应 Issue #15-C5，赵辉）：银行代码缩写表 + 字母+汉字混合形态
-        # \b 边界让 QRCB_ 漏脱，改用 (?<![A-Za-z0-9])…(?![A-Za-z0-9])
-        _BANK_CODES = cfg.get("bank_codes", [])
-        if _BANK_CODES:
-            _BANK_CODE_RE = re.compile(
-                r"(?<![A-Za-z0-9])({})(?![A-Za-z0-9])".format(
-                    "|".join(re.escape(c) for c in _BANK_CODES)
-                )
+    # R-㉔（v1.3.9，响应 Issue #15-C5，赵辉）：银行代码缩写表 + 字母+汉字混合形态
+    # \b 边界让 QRCB_ 漏脱，改用 (?<![A-Za-z0-9])…(?![A-Za-z0-9])
+    _BANK_CODES = cfg.get("bank_codes", [])
+    if _BANK_CODES:
+        _BANK_CODE_RE = re.compile(
+            r"(?<![A-Za-z0-9])({})(?![A-Za-z0-9])".format(
+                "|".join(re.escape(c) for c in _BANK_CODES)
             )
-            patterns.append((_BANK_CODE_RE, lambda m: "XX银行"))
-
-        # 字母+汉字混合形态：LZ银行 / ABC银行（独立于 bank_code_re 的通用形态）
-        patterns.append((
-            re.compile(r"[A-Za-z]{2,6}银行"),
-            lambda m: rep.get("BANK", "XX银行")
-        ))
-
-        # R-㉕（v1.3.9，响应 Issue #15-C6，赵辉）：拉丁银行全称
-        _LATIN_BANK_NAMES = [
-            "Bank of China", "BOC",
-            "China Construction Bank", "CCB", "Construction Bank of China",
-            "Industrial and Commercial Bank of China", "ICBC", "Industrial and Commercial Bank",
-            "Agricultural Bank of China", "ABC", "Agricultural Bank",
-            "Bank of Communications", "BCM", "Bank of Communications Co.",
-            "China Merchants Bank", "CMB",
-            "China Minsheng Banking Corp", "CMBC", "Minsheng Bank",
-            "Industrial Bank Co.", "CIB", "Industrial Bank Co., Ltd.",
-            "China Everbright Bank", "CEB", "Everbright Bank",
-            "Hua Xia Bank", "HX Bank",
-            "Ping An Bank", "PAB", "Ping An Bank Co.",
-            "Shanghai Pudong Development Bank", "SPD Bank", "SPD",
-            "China CITIC Bank", "CITIC Bank",
-            "Bank of Shanghai", "BOS",
-        ]
-        _LATIN_BANK_RE = re.compile(
-            r"(?<![A-Za-z])({})(?![A-Za-z])".format(
-                "|".join(re.escape(n) for n in _LATIN_BANK_NAMES)
-            ),
-            re.IGNORECASE
         )
-        patterns.append((_LATIN_BANK_RE, lambda m: "[Bank]"))
+        patterns.append((_BANK_CODE_RE, lambda m: "XX银行"))
 
+    # 字母+汉字混合形态：LZ银行 / ABC银行（独立于 bank_code_re 的通用形态）
+    patterns.append((
+        re.compile(r"[A-Za-z]{2,6}银行"),
+        lambda m: rep.get("BANK", "XX银行")
+    ))
+
+    # R-㉕（v1.3.9，响应 Issue #15-C6，赵辉）：拉丁银行全称
+    _LATIN_BANK_NAMES = [
+        "Bank of China", "BOC",
+        "China Construction Bank", "CCB", "Construction Bank of China",
+        "Industrial and Commercial Bank of China", "ICBC", "Industrial and Commercial Bank",
+        "Agricultural Bank of China", "ABC", "Agricultural Bank",
+        "Bank of Communications", "BCM", "Bank of Communications Co.",
+        "China Merchants Bank", "CMB",
+        "China Minsheng Banking Corp", "CMBC", "Minsheng Bank",
+        "Industrial Bank Co.", "CIB", "Industrial Bank Co., Ltd.",
+        "China Everbright Bank", "CEB", "Everbright Bank",
+        "Hua Xia Bank", "HX Bank",
+        "Ping An Bank", "PAB", "Ping An Bank Co.",
+        "Shanghai Pudong Development Bank", "SPD Bank", "SPD",
+        "China CITIC Bank", "CITIC Bank",
+        "Bank of Shanghai", "BOS",
+    ]
+    _LATIN_BANK_RE = re.compile(
+        r"(?<![A-Za-z])({})(?![A-Za-z])".format(
+            "|".join(re.escape(n) for n in _LATIN_BANK_NAMES)
+        ),
+        re.IGNORECASE
+    )
+    patterns.append((_LATIN_BANK_RE, lambda m: "[Bank]"))
+
+    if bank_names:
         # ---------- 11b. 分支行名称（动态从 bank_names 提取） ----------
         # 提取城市/地区前缀 + 支行/营业部/分行等后缀
         branch_suffixes = ["支行", "营业部", "分行", "网点"]
@@ -3012,126 +3017,126 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
                 return "XX银行"
             patterns.append((re.compile(branch_pattern), _branch_repl))
 
-        # ---------- 11c. 独立分支行词（无前缀，单独出现） ----------
-        # 裸 '分行/支行/营业部'（前后非汉字非ASCII）→ XX+后缀，如 '分行' → 'XX分行'
-        # 已带 XX 前缀的结果（XX支行/XX营业部）不会被二次替换；
-        # '分支行人员' 中 '分行'/'支行' 前后是汉字，不会误伤
-        # ---- D10（赵辉，第6批，2026-10-09）：独立后缀不得吞并银行名——
-        #   当 "分行"/"支行" 后紧跟 "银行"（如"各分行银行"）或单独"行"时不替换
-        #   使用 `(?!分行银行|分行支行)` 负向前瞻：后面是"分行银行"/"分行支行"时不匹配
-        #   org pattern 已移除分行/支行，故两者不再冲突
-        standalone_suffixes = cfg.get("bank_branch_suffixes") or ["分行", "支行", "营业部"]
-        if standalone_suffixes:
-            # 构建 standalone alt：按长度降序排列；
-            # 分行/支行各加 `(?!分行银行|分行支行)` 负向前瞻，其他正常
-            parts = []
-            for s in sorted(standalone_suffixes, key=len, reverse=True):
-                if s in ("分行", "支行"):
-                    parts.append(f"(?!分行银行|分行支行){re.escape(s)}")
-                else:
-                    parts.append(re.escape(s))
-            patterns.append((
-                re.compile(
-                    # 左边界：不能是汉字(含全角标点)、ASCII字母数字
-                    # 右边界：不能是汉字(含全角标点)、ASCII字母数字
-                    # 全角标点(、，。 etc)不阻断匹配，如"总行、分行"中分行应被替换
-                    rf'(?<![一-龥a-zA-Z0-9])(?:' + '|'.join(parts) + rf')(?![一-龥a-zA-Z0-9\u3000-\u303f\uff00-\uffef])'
-                ),
-                lambda m: "XX" + m.group(0)
-            ))
-
-        # R-㉖（v1.3.9，响应 Issue #15-C7，赵辉）：项目代号脱敏（从 config.json project_codes 读取）
-        # 形态1：显式词表（秦领/农芯）→ XX；形态2：数字紧邻"工程/项目"（811工程→XX工程）
-        # 严禁裸数字匹配——\b811\b 会击中日期碎片 11/18 和书签 _Toc28111
-        _PROJECT_CODES = cfg.get("project_codes", [])
-        if _PROJECT_CODES:
-            _PROJECT_CODE_RE = re.compile(
-                r"(?<![A-Za-z0-9])({})(?![A-Za-z0-9])".format(
-                    "|".join(re.escape(c) for c in _PROJECT_CODES)
-                )
-            )
-            patterns.append((_PROJECT_CODE_RE, lambda m: "XX"))
-
-        # ---------- D-13（Issue #76）：结构化编号语境豁免 ----------
-        # 守卫本体在模块级（_is_structured_number_context），
-        # 此处只把「数字型项目代号」规则接入（唯一允许接入的非安全类数字规则）。
-        def _project_code_repl(m):
-            # D-13（Issue #76）：结构化编号语境 → 保留原文
-            if _is_structured_number_context(m.string, m.start(), m.end()):
-                return m.group(0)
-            return "XX"
-
+    # ---------- 11c. 独立分支行词（无前缀，单独出现） ----------
+    # 裸 '分行/支行/营业部'（前后非汉字非ASCII）→ XX+后缀，如 '分行' → 'XX分行'
+    # 已带 XX 前缀的结果（XX支行/XX营业部）不会被二次替换；
+    # '分支行人员' 中 '分行'/'支行' 前后是汉字，不会误伤
+    # ---- D10（赵辉，第6批，2026-10-09）：独立后缀不得吞并银行名——
+    #   当 "分行"/"支行" 后紧跟 "银行"（如"各分行银行"）或单独"行"时不替换
+    #   使用 `(?!分行银行|分行支行)` 负向前瞻：后面是"分行银行"/"分行支行"时不匹配
+    #   org pattern 已移除分行/支行，故两者不再冲突
+    standalone_suffixes = cfg.get("bank_branch_suffixes") or ["分行", "支行", "营业部"]
+    if standalone_suffixes:
+        # 构建 standalone alt：按长度降序排列；
+        # 分行/支行各加 `(?!分行银行|分行支行)` 负向前瞻，其他正常
+        parts = []
+        for s in sorted(standalone_suffixes, key=len, reverse=True):
+            if s in ("分行", "支行"):
+                parts.append(f"(?!分行银行|分行支行){re.escape(s)}")
+            else:
+                parts.append(re.escape(s))
         patterns.append((
-            re.compile(r"(\d{3,})(?=工程|项目)"),
-            _project_code_repl
+            re.compile(
+                # 左边界：不能是汉字(含全角标点)、ASCII字母数字
+                # 右边界：不能是汉字(含全角标点)、ASCII字母数字
+                # 全角标点(、，。 etc)不阻断匹配，如"总行、分行"中分行应被替换
+                rf'(?<![一-龥a-zA-Z0-9])(?:' + '|'.join(parts) + rf')(?![一-龥a-zA-Z0-9\u3000-\u303f\uff00-\uffef])'
+            ),
+            lambda m: "XX" + m.group(0)
         ))
 
-        # ---------- 11d. 地址/城市名（如海峡、郑州 → XX） ----------
-        # 覆盖三类模式：
-        #   1) 地名+行政后缀：郑州市 → XX市，福建省 → XX省，龙岩市 → XX市
-        #   2) 地名+道路后缀：福州路 → XX路，厦门街 → XX街
-        #   3) 独立地名（无后缀）：海峡 → XX，齐鲁 → XX（前后非汉字/ASCII）
-        # "海峡银行"、"郑州银行" 等已由银行名规则覆盖，不受本规则影响
-        # "台湾海峡" 等受 EXCLUDED_COMMON_WORDS 保护
-        location_names: List[str] = cfg.get("location_names", [])
-        if location_names:
-            loc_alt = "|".join(
-                re.escape(loc) for loc in sorted(location_names, key=len, reverse=True)
+    # R-㉖（v1.3.9，响应 Issue #15-C7，赵辉）：项目代号脱敏（从 config.json project_codes 读取）
+    # 形态1：显式词表（秦领/农芯）→ XX；形态2：数字紧邻"工程/项目"（811工程→XX工程）
+    # 严禁裸数字匹配——\b811\b 会击中日期碎片 11/18 和书签 _Toc28111
+    _PROJECT_CODES = cfg.get("project_codes", [])
+    if _PROJECT_CODES:
+        _PROJECT_CODE_RE = re.compile(
+            r"(?<![A-Za-z0-9])({})(?![A-Za-z0-9])".format(
+                "|".join(re.escape(c) for c in _PROJECT_CODES)
             )
+        )
+        patterns.append((_PROJECT_CODE_RE, lambda m: "XX"))
 
-            # 后缀总表（供 _loc_repl 保留后缀、仅替换地名前缀）
-            compound_branch = [
-                "省分行", "省支行", "省营业部",
-                "市分行", "市支行", "市营业部",
-                "县支行", "县营业部",
-                "区支行", "区营业部",
-            ]
-            simple_admin = ["省", "市", "县", "区", "镇", "乡", "村", "街道", "路", "街", "道", "巷", "弄", "号", "栋", "楼", "大道", "大街", "东路", "西路", "南路", "北路"]
+    # ---------- D-13（Issue #76）：结构化编号语境豁免 ----------
+    # 守卫本体在模块级（_is_structured_number_context），
+    # 此处只把「数字型项目代号」规则接入（唯一允许接入的非安全类数字规则）。
+    def _project_code_repl(m):
+        # D-13（Issue #76）：结构化编号语境 → 保留原文
+        if _is_structured_number_context(m.string, m.start(), m.end()):
+            return m.group(0)
+        return "XX"
 
-            def _loc_repl(m):
-                full = m.group(0)
-                for suf in sorted(set(compound_branch + simple_admin), key=len, reverse=True):
-                    if full.endswith(suf) and len(full) > len(suf):
-                        return "XX" + suf
-                return rep.get("LOCATION", "XX")
+    patterns.append((
+        re.compile(r"(\d{3,})(?=工程|项目)"),
+        _project_code_repl
+    ))
 
-            # 子规则1：地名 + 复合行政/银行后缀（无需右边界，如"市分行营业部"）
-            # 先匹配长的复合后缀（无右边界），再匹配行政后缀
-            compound_alt = "|".join(re.escape(s) for s in sorted(compound_branch, key=len, reverse=True))
-            patterns.append((
-                re.compile(
-                    rf'(?<![一-龥a-zA-Z0-9])'
-                    rf'(?:{loc_alt})(?:{compound_alt})'
-                ),
-                _loc_repl
-            ))
+    # ---------- 11d. 地址/城市名（如海峡、郑州 → XX） ----------
+    # 覆盖三类模式：
+    #   1) 地名+行政后缀：郑州市 → XX市，福建省 → XX省，龙岩市 → XX市
+    #   2) 地名+道路后缀：福州路 → XX路，厦门街 → XX街
+    #   3) 独立地名（无后缀）：海峡 → XX，齐鲁 → XX（前后非汉字/ASCII）
+    # "示例乙银行"、"示例甲银行" 等已由银行名规则覆盖，不受本规则影响
+    # "台湾海峡" 等受 EXCLUDED_COMMON_WORDS 保护
+    location_names: List[str] = cfg.get("location_names", [])
+    if location_names:
+        loc_alt = "|".join(
+            re.escape(loc) for loc in sorted(location_names, key=len, reverse=True)
+        )
 
-            # 子规则2：地名 + 行政/道路后缀（带右边界）
-            simple_admin_alt = "|".join(re.escape(s) for s in sorted(simple_admin, key=len, reverse=True))
-            patterns.append((
-                re.compile(
-                    rf'(?<![一-龥a-zA-Z0-9])'
-                    rf'(?:{loc_alt})(?:{simple_admin_alt})'
-                    rf'(?![一-龥a-zA-Z0-9])'
-                ),
-                _loc_repl
-            ))
-            patterns.append((
-                re.compile(
-                    rf'(?<![一-龥a-zA-Z0-9])'
-                    rf'(?:{loc_alt})'
-                    rf'(?![一-龥a-zA-Z0-9\u3000-\u303f\uff00-\uffef])'
-                ),
-                rep.get("LOCATION", "XX")
-            ))
-            # 子规则4：地名 + "XX"占位符（银行名/支行名已脱敏后残留的地名前缀，
-            # 如"福建XX银行" → "XXXX银行"，避免省市信息经替换结构残留）
-            patterns.append((
-                re.compile(
-                    rf'(?<![一-龥a-zA-Z0-9])(?:{loc_alt})(?=X{{2}})'
-                ),
-                rep.get("LOCATION", "XX")
-            ))
+        # 后缀总表（供 _loc_repl 保留后缀、仅替换地名前缀）
+        compound_branch = [
+            "省分行", "省支行", "省营业部",
+            "市分行", "市支行", "市营业部",
+            "县支行", "县营业部",
+            "区支行", "区营业部",
+        ]
+        simple_admin = ["省", "市", "县", "区", "镇", "乡", "村", "街道", "路", "街", "道", "巷", "弄", "号", "栋", "楼", "大道", "大街", "东路", "西路", "南路", "北路"]
+
+        def _loc_repl(m):
+            full = m.group(0)
+            for suf in sorted(set(compound_branch + simple_admin), key=len, reverse=True):
+                if full.endswith(suf) and len(full) > len(suf):
+                    return "XX" + suf
+            return rep.get("LOCATION", "XX")
+
+        # 子规则1：地名 + 复合行政/银行后缀（无需右边界，如"市分行营业部"）
+        # 先匹配长的复合后缀（无右边界），再匹配行政后缀
+        compound_alt = "|".join(re.escape(s) for s in sorted(compound_branch, key=len, reverse=True))
+        patterns.append((
+            re.compile(
+                rf'(?<![一-龥a-zA-Z0-9])'
+                rf'(?:{loc_alt})(?:{compound_alt})'
+            ),
+            _loc_repl
+        ))
+
+        # 子规则2：地名 + 行政/道路后缀（带右边界）
+        simple_admin_alt = "|".join(re.escape(s) for s in sorted(simple_admin, key=len, reverse=True))
+        patterns.append((
+            re.compile(
+                rf'(?<![一-龥a-zA-Z0-9])'
+                rf'(?:{loc_alt})(?:{simple_admin_alt})'
+                rf'(?![一-龥a-zA-Z0-9])'
+            ),
+            _loc_repl
+        ))
+        patterns.append((
+            re.compile(
+                rf'(?<![一-龥a-zA-Z0-9])'
+                rf'(?:{loc_alt})'
+                rf'(?![一-龥a-zA-Z0-9\u3000-\u303f\uff00-\uffef])'
+            ),
+            rep.get("LOCATION", "XX")
+        ))
+        # 子规则4：地名 + "XX"占位符（银行名/支行名已脱敏后残留的地名前缀，
+        # 如"福建XX银行" → "XXXX银行"，避免省市信息经替换结构残留）
+        patterns.append((
+            re.compile(
+                rf'(?<![一-龥a-zA-Z0-9])(?:{loc_alt})(?=X{{2}})'
+            ),
+            rep.get("LOCATION", "XX")
+        ))
 
     # ---------- 11e/11f. 地址信息（省/市/县/区/街道/路/楼盘/大厦/支行/门牌） ----------
     # 采用回溯式地址脱敏通道 _apply_address_pass()（见下方函数定义），
@@ -7882,7 +7887,7 @@ def apply_redactions_counted(text: str) -> Tuple[str, Dict[str, int]]:
 
     # D-12（Issue #63）：企业 / 机构全称整段脱敏
     # 【时机】须在**银行名规则之后**（避免与银行全称抢口径，如
-    #   「福建海峡银行股份有限公司」应由银行通道处理为「XX银行」），
+    #   「示例丁银行股份有限公司」应由银行通道处理为「XX银行」），
     #   且须在**地址通道之前**（否则行政区划前缀被地址通道先吃掉，
     #   企业全称将退化为「XX市XX」混合残态）。
     result = _apply_full_org_name_pass(result, counts)
@@ -8254,7 +8259,7 @@ def apply_redactions_xml_aware(content: str) -> Tuple[str, Dict[str, int]]:
 # R-⑬（v1.3.7，响应 Issue #13-①）：输出文件名脱敏（元数据泄漏治理）
 #
 # 背景：批量入口 pipeline.py 已对输出 stem 走规则脱敏 + 日期戳处理，但单文件
-# CLI（redact_word/excel/ppt/image）未同步——默认输出名保留"郑州银行"等敏感词，
+# CLI（redact_word/excel/ppt/image）未同步——默认输出名保留"示例甲银行"等敏感词，
 # 属元数据泄漏（正文已脱敏、文件系统里仍留客户名）。现抽为公共函数，所有入口
 # 共用；用户显式指定 output_path 时不改写（尊重调用方意图）。
 # ---------------------------------------------------------------------------

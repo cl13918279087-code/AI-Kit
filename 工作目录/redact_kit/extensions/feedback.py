@@ -178,7 +178,7 @@ class FeedbackCollector:
             {
                 "replacements": {
                     "蔡昀煜": {"replacement": "XXX", "confidence": 0.99},
-                    "海峡银行": {"replacement": "XX银行", "confidence": 0.99},
+                    "示例乙银行": {"replacement": "XX银行", "confidence": 0.99},
                     ...
                 },
                 "rejections": {

@@ -22,8 +22,8 @@ ENTITY_EXTRACTION_SYSTEM_PROMPT = """你是一个专业的金融文档脱敏专�
 
 ### 1. 银行机构名称（bank_names）
 识别以下所有形式：
-- 全称：如"福建海峡银行"、"中国建设银行"
-- 简称：如"海峡银行"、"建行"、"海峡"
+- 全称：如"示例丁银行"、"中国建设银行"
+- 简称：如"示例乙银行"、"建行"、"海峡"
 - 分行/支行：如"福州分行"、"漳州分行"、"温州分行"、"福州杨桥支行"、"龙岩新罗支行"、"宁德分行"
 - 注意：即使是缩写、别称、片段（如"海峡"单独出现且明显指代银行时）也要识别
 - 替换规则：全称→"XX银行"  分行/支行→"XX分行"/"XX支行"  简称→"XX银行"
@@ -96,16 +96,16 @@ FEWSHOT_EXAMPLES = """
 ## 示例1（银行机构）
 
 输入片段：
-"二〇二二年四月，福建海峡银行在福州召开新核心建设项目启动会。
-海峡银行总行信息技术部负责系统开发，福州分行和漳州分行参与首批演练。
+"二〇二二年四月，示例丁银行在福州召开新核心建设项目启动会。
+示例乙银行总行信息技术部负责系统开发，福州分行和漳州分行参与首批演练。
 联系人：蔡昀煜  联系方式：18905012345
 总行支持人员：XXX/张力"
 
 预期输出：
 {
   "bank_names": [
-    {"text": "福建海峡银行", "replacement": "福建XX银行", "confidence": 0.98, "category": "bank_name_full", "evidence": "银行全称"},
-    {"text": "海峡银行", "replacement": "XX银行", "confidence": 0.97, "category": "bank_name_abbr", "evidence": "上下文有总行信息技术部，可推断为银行简称"},
+    {"text": "示例丁银行", "replacement": "福建XX银行", "confidence": 0.98, "category": "bank_name_full", "evidence": "银行全称"},
+    {"text": "示例乙银行", "replacement": "XX银行", "confidence": 0.97, "category": "bank_name_abbr", "evidence": "上下文有总行信息技术部，可推断为银行简称"},
     {"text": "福州分行", "replacement": "XX分行", "confidence": 0.90, "category": "bank_branch", "evidence": "上下文明确为分行名称"},
     {"text": "漳州分行", "replacement": "XX分行", "confidence": 0.90, "category": "bank_branch", "evidence": "上下文明确为分行名称"}
   ],
@@ -131,13 +131,13 @@ FEWSHOT_EXAMPLES = """
 
 输入片段：
 "客户经理负责客户关系维护，与客户进行日常沟通。
-海峡银行客户满意度持续提升。"
+示例乙银行客户满意度持续提升。"
 项目经理负责协调各部门资源。
 
 预期输出：
 {
   "bank_names": [
-    {"text": "海峡银行", "replacement": "XX银行", "confidence": 0.96, "category": "bank_name_abbr", "evidence": "银行名称简称"}
+    {"text": "示例乙银行", "replacement": "XX银行", "confidence": 0.96, "category": "bank_name_abbr", "evidence": "银行名称简称"}
   ],
   "persons": [],
   "dates": [],
@@ -225,7 +225,7 @@ IMAGE_CONTENT_CHECK_PROMPT = """你是一个图片内容分析专家。
 {
   "contains_sensitive": true/false,
   "confidence": 0.0-1.0,
-  "sensitive_items": ["海峡银行logo", "系统界面截图"],
+  "sensitive_items": ["示例乙银行logo", "系统界面截图"],
   "image_type": "header_logo|screenshot|decorative|document|other",
   "reason": "判断依据",
   "action": "mosaic|keep|blur"
@@ -246,7 +246,7 @@ FINAL_VERIFICATION_PROMPT = """你是文档脱敏质量审核专家。
 3. 无误脱（重要信息被错误替换）
 
 ## 验证要点
-- 搜索：海峡银行、福建XX银行（不应有海峡）、真实姓名、具体日期格式
+- 搜索：示例乙银行、福建XX银行（不应有海峡）、真实姓名、具体日期格式
 - 检查：表格内容是否也被脱敏
 - 检查：页眉页脚是否含敏感信息
 

@@ -71,18 +71,18 @@ def test_xml_aware_preserves_tag_names():
 
 def test_xml_aware_redacts_attribute_values():
     """属性值中的敏感信息仍须脱敏（修 P0 不得引入漏脱）。"""
-    xml = '<p:cNvPr name="张三" descr="郑州银行"/>'
+    xml = '<p:cNvPr name="张三" descr="示例甲银行"/>'
     out, counts = apply_redactions_xml_aware(xml)
     assert "张三" not in out, f"属性值未脱敏：{out}"
-    assert "郑州银行" not in out
+    assert "示例甲银行" not in out
     assert 'name="' in out and "descr=" in out, f"属性结构被破坏：{out}"
 
 
 def test_xml_aware_redacts_text_nodes():
     """文本节点中的敏感信息须脱敏。"""
-    xml = "<a:t>郑州银行张三</a:t>"
+    xml = "<a:t>示例甲银行张三</a:t>"
     out, _ = apply_redactions_xml_aware(xml)
-    assert "郑州银行" not in out and "张三" not in out
+    assert "示例甲银行" not in out and "张三" not in out
 
 
 def test_xml_aware_preserves_attribute_quoting_style():
@@ -94,7 +94,7 @@ def test_xml_aware_preserves_attribute_quoting_style():
 
 def test_xml_aware_keeps_plain_text_path():
     """非 XML 输入走原路径，行为不变。"""
-    text = "郑州银行张三"
+    text = "示例甲银行张三"
     out, counts = apply_redactions_counted(text)
     out2, counts2 = apply_redactions_xml_aware(text)
     assert out2 == out
@@ -108,7 +108,7 @@ def test_xml_aware_no_recall_loss_vs_whole_file():
     """
     xml = (
         '<a:t>张三</a:t><a:t>李四</a:t>'
-        '<p:cNvPr name="王五" descr="郑州银行"/>'
+        '<p:cNvPr name="王五" descr="示例甲银行"/>'
     )
     _, old_counts = apply_redactions_counted(xml)
     _, new_counts = apply_redactions_xml_aware(xml)
@@ -138,7 +138,7 @@ def test_generated_pptx_is_openable(tmpd):
     src = tmpd / "sample.pptx"
     prs = Presentation()
     slide = prs.slides.add_slide(prs.slide_layouts[5])
-    slide.shapes.title.text = "郑州银行启动会材料"
+    slide.shapes.title.text = "示例甲银行启动会材料"
     box = slide.shapes.add_textbox(0, 0, 10000000, 10000000)
     box.text_frame.text = "项目负责人：张三"
     prs.save(str(src))
@@ -163,7 +163,7 @@ def test_generated_pptx_is_openable(tmpd):
         for shape in s.shapes
         if shape.has_text_frame
     )
-    assert "郑州银行" not in texts
+    assert "示例甲银行" not in texts
     assert "张三" not in texts
 
 
@@ -174,7 +174,7 @@ def test_generated_docx_is_openable(tmpd):
 
     src = tmpd / "sample.docx"
     d = docx.Document()
-    d.add_paragraph("郑州银行新核心项目")
+    d.add_paragraph("示例甲银行新核心项目")
     d.add_paragraph("联系人：张三")
     d.save(str(src))
 
@@ -184,7 +184,7 @@ def test_generated_docx_is_openable(tmpd):
     assert out.exists()
     reloaded = docx.Document(str(out))
     text = "\n".join(p.text for p in reloaded.paragraphs)
-    assert "郑州银行" not in text
+    assert "示例甲银行" not in text
     assert "张三" not in text
 
 
