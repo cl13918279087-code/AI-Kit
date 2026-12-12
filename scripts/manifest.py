@@ -328,8 +328,27 @@ class RedactionManifest:
         data["decisions"] = decisions
         return data
 
-    def to_markdown(self) -> str:
-        """生成 Markdown 格式报告"""
+    def to_markdown(self, level: Optional[str] = None) -> str:
+        """生成 Markdown 格式报告。
+
+        【Issue #85】与 `to_dict()` **同密级口径**：
+          · masked（默认）—— 实体原文遮罩 + 指纹；
+          · full —— 落明文原文（受控区）；
+          · summary —— 不出实体明细章节。
+        此前 Markdown 无视密级、恒为遮罩，导致 full 档下 JSON 落明文而
+        Markdown 仍遮罩——两条出口口径不一致（与 issue 原文 §3 的抱怨同型）。
+        """
+        lvl = level if level in MANIFEST_LEVELS else self.manifest_level
+        if lvl == "full":
+            return self._to_markdown_full()
+        return self._to_markdown_masked(with_details=(lvl != "summary"))
+
+    def _to_markdown_masked(self, with_details: bool = True) -> str:
+        """生成 Markdown 格式报告（遮罩口径）
+
+        `with_details=False` 时省略实体/未决/误报/裁决四个明细章节，
+        对应 summary 档「仅统计」语义（与 to_dict 的 summary 档一致）。
+        """
         self.finalize()
         lines = [
             f"# 📋 文档脱敏报告",
@@ -385,7 +404,7 @@ class RedactionManifest:
                 )
             lines.append("")
 
-        if self.entities:
+        if with_details and self.entities:
             lines.extend([
                 f"## 🔍 敏感实体详情",
                 f"",
@@ -400,7 +419,7 @@ class RedactionManifest:
                 )
             lines.append("")
 
-        if self.unresolved:
+        if with_details and self.unresolved:
             lines.extend([
                 f"## ⚠️ 待人工确认",
                 f"",
@@ -413,7 +432,7 @@ class RedactionManifest:
                 )
             lines.append("")
 
-        if self.rejected:
+        if with_details and self.rejected:
             lines.extend([
                 f"## ✅ 误报排除项",
                 f"",
@@ -422,7 +441,7 @@ class RedactionManifest:
                 lines.append(f"- ~~`{mask_value(r.text)}`~~ — {r.reject_reason}")
             lines.append("")
 
-        if self.decisions:
+        if with_details and self.decisions:
             lines.extend([
                 f"## ⚖️ 裁决记录",
                 f"",
@@ -444,6 +463,38 @@ class RedactionManifest:
         ])
 
         return "\n".join(lines)
+
+    def _to_markdown_full(self) -> str:
+        """生成 Markdown 格式报告（full 档：落明文原文，受控区使用）。
+
+        【Issue #85】与 `to_dict(level="full")` 保持同一密级——JSON 落明文时
+        Markdown 也落明文，避免两条出口口径割裂（此前 Markdown 恒遮罩）。
+        """
+        text = self._to_markdown_masked()
+        restore = {}
+        for e in self.entities:
+            if e.text:
+                restore[mask_value(e.text)] = e.text
+        for i in self.image_items:
+            if i.text:
+                restore[mask_value(i.text)] = i.text
+        for u in self.unresolved:
+            if u.text:
+                restore[mask_value(u.text)] = u.text
+            if u.context:
+                restore[mask_context(u.context)] = u.context
+        for r in self.rejected:
+            if r.text:
+                restore[mask_value(r.text)] = r.text
+        for d in self.decisions:
+            raw = str(d.get("text", ""))
+            if raw:
+                restore[mask_value(raw)] = raw
+        out = text
+        for masked, raw in restore.items():
+            if masked and masked != raw:
+                out = out.replace(masked, raw)
+        return out
 
     @staticmethod
     def _format_size(size: int) -> str:
@@ -468,10 +519,11 @@ class RedactionManifest:
         except OSError:
             pass
 
-    def save_markdown(self, path: str) -> None:
+    def save_markdown(self, path: str, level: Optional[str] = None) -> None:
+        """落盘清单 Markdown（权限 0600，与 JSON 同密级口径）。"""
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            f.write(self.to_markdown())
+            f.write(self.to_markdown(level))
         try:
             os.chmod(Path(path), 0o600)
         except OSError:
