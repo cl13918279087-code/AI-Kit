@@ -43,6 +43,30 @@ from common_rules import apply_redactions  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
+# Issue #88（仓库敏感词治理）：config.json 不再内联目标银行名单，
+# 本用例改为在测试内注入**中性占位机构名**，以真实覆盖 D-12
+# 「配置化专名显式豁免」路径（仓库内不残留真实机构名）。
+# ---------------------------------------------------------------------------
+
+BASE_CONFIG = json.loads(json.dumps(cr.get_config(), ensure_ascii=False))
+NEUTRAL_BANKS = ["示例甲银行", "示例乙银行", "示例丙银行"]
+
+
+def use_bank_config():
+    """临时注入配置化银行名单（中性占位名）并重建规则缓存。"""
+    cfg = json.loads(json.dumps(BASE_CONFIG, ensure_ascii=False))
+    cfg["bank_names"] = list(NEUTRAL_BANKS)
+    cr._CONFIG_CACHE = cfg
+    cr.reset_patterns()
+
+
+def restore_config():
+    """还原基线配置并重建规则缓存。"""
+    cr._CONFIG_CACHE = BASE_CONFIG
+    cr.reset_patterns()
+
+
+# ---------------------------------------------------------------------------
 # 1. 通用业务术语：不得被遮盖（#74 主体修复）
 # ---------------------------------------------------------------------------
 
@@ -117,10 +141,14 @@ def test_bank_brand_not_split_by_common_word():
 # 3. 防回归：银行专名仍必须被遮盖
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("bank", ["海峡银行", "郑州银行", "中原银行"])
+@pytest.mark.parametrize("bank", NEUTRAL_BANKS)
 def test_config_bank_name_still_masked(bank):
     """D-12 豁免不得放过配置化银行专名。"""
-    out = apply_redactions(f"该行名称为{bank}，位于福州。")
+    use_bank_config()
+    try:
+        out = apply_redactions(f"该行名称为{bank}，位于福州。")
+    finally:
+        restore_config()
     assert bank not in out, f"银行专名泄漏：{bank} -> {out}"
 
 

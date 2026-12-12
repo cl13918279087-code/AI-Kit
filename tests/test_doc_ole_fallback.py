@@ -73,7 +73,7 @@ class TestOleDetection:
 class TestRealDocParsing:
     """用工作目录中的真实 .doc 语料验证解析能力（语料缺失时跳过）。"""
 
-    CORPUS = ROOT / "工作目录" / "福建海峡银行新核心项目第四轮业务演练切换操作指南V0.2.doc"
+    CORPUS = ROOT / "工作目录" / "示例丁银行新核心项目第四轮业务演练切换操作指南V0.2.doc"
 
     def test_extracts_text_from_real_doc(self):
         if not self.CORPUS.exists():

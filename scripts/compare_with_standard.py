@@ -56,7 +56,7 @@ RESIDUAL_PATTERNS = [
     ("ID_CARD", re.compile(r"(?<!\d)\d{6}(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{3}[\dXx](?!\d)")),
     ("EMAIL", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
     ("BANK_CARD", re.compile(r"(?<!\d)\d{16,19}(?!\d)")),
-    ("BANK_NAME", re.compile(r"郑州银行|海峡银行|中原银行|福建海峡银行|平安银行|平安信用卡")),
+    ("BANK_NAME", re.compile(r"示例甲银行|示例乙银行|示例丙银行|示例丁银行|平安银行|平安信用卡")),
     ("IP", re.compile(r"(?<!\d)(?:\d{1,3}\.){3}\d{1,3}(?!\d)")),
 ]
 

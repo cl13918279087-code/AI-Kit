@@ -109,7 +109,7 @@ python3 "$SKILL_ROOT/scripts/redact_word.py" <输入文件> [输出文件]
 | 固定电话 | `0XX-XXXXXXXX` | 010-88888888 → `0XX-XXXXXXXX` |
 | 电子邮箱 | `XXXXX@XXXXX` | zhangsan@example.com → `XXXXX@XXXXX` |
 | 详细地址 | `XX+原后缀` | 福建省福州市鼓楼区湖东街道恒力大厦11层 → `XX省XX市XX区XX街道XX大厦11层`；花园路39号 → `XX路XX号` |
-| 银行网点名称 | `XX支行` / `XX分行` | 郑州银行金水支行 → `XX银行XX支行`；中牟县支行 → `XX县支行` |
+| 银行网点名称 | `XX支行` / `XX分行` | 示例甲银行金水支行 → `XX银行XX支行`；中牟县支行 → `XX县支行` |
 | 银行卡号 | **不脱敏**（标准版口径） | 6222021234567890 → 保持原文（纯数字长串易误伤账号/订单号） |
 
 ---
@@ -211,7 +211,7 @@ python3 scripts/redact_image.py <输入文件路径> [输出文件路径]
 
 **Step 4 - 文件名脱敏（必须项）**
 输出文件名中若包含银行名称、人名等敏感信息，须同步脱敏后再交付。例如：
-- `中原银行xxx.docx` → `XX银行xxx_脱敏.docx`
+- `示例丙银行xxx.docx` → `XX银行xxx_脱敏.docx`
 - `张三报告.docx` → `XXX报告_脱敏.docx`
 
 **Step 5 - 交付文件**

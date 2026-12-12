@@ -12,8 +12,8 @@ Fixes:
 import zipfile, shutil, re, os
 from lxml import etree
 
-SRC = "/Users/clzxr/WorkBuddy/Claw/工作目录/福建海峡银行新核心项目第四轮业务演练切换操作指南V0.2_脱敏v4_final.doc"
-DST = "/Users/clzxr/WorkBuddy/Claw/工作目录/福建海峡银行新核心项目第四轮业务演练切换操作指南V0.2_脱敏v11.docx"
+SRC = "/Users/clzxr/WorkBuddy/Claw/工作目录/示例丁银行新核心项目第四轮业务演练切换操作指南V0.2_脱敏v4_final.doc"
+DST = "/Users/clzxr/WorkBuddy/Claw/工作目录/示例丁银行新核心项目第四轮业务演练切换操作指南V0.2_脱敏v11.docx"
 
 shutil.copy2(SRC, DST)
 

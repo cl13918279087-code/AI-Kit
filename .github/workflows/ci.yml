@@ -14,6 +14,7 @@ name: CI
 #
 # 【流水线分层】
 #   lint          → 语法编译（compileall），秒级，快速失败
+#   pii-scan      → 仓库敏感物扫描（Issue #88）：config 结构 + 私有词表命中即失败
 #   unit          → 单元/回归测试（pytest tests/）
 #   gate          → 八项指标门禁 + 真实语料零误伤（scripts/bench_metrics.py，
 #                   唯一阈值源，与 quality_validator.py 同源）
@@ -85,6 +86,41 @@ jobs:
               sys.exit(1)
           print("[OK] 全部 JSON 配置可解析")
           PY
+
+  # ===========================================================================
+  # pii-scan：仓库敏感物扫描（Issue #88）
+  # ---------------------------------------------------------------------------
+  # 【为什么必须有这道流水线】
+  #   Issue #88 查出：公开仓库的 config.json 内联了真实目标机构名
+  #   （`bank_names`），等同于在公开仓库上声明「本工具服务于哪几家机构」——
+  #   既是客户关系泄露，也暴露了控制措施的适用范围。此前没有任何机制
+  #   阻止同类字面量再次被提交进仓库（改一次能过，半年后又被加回来）。
+  #
+  # 【设计要点】
+  #   · 词表不入库：敏感词由 CI Secret（AIKIT_PII_WORDS）或外部词表文件
+  #     （AIKIT_PII_WORDFILE）注入，公开 fork 无词表时该子项自动跳过，
+  #     只跑内置结构检查 → job 保持常绿，不因缺 Secret 而红。
+  #   · 内置结构检查恒生效：config.json 的 bank_names 必须为空、
+  #     bank_names_file 必须存在，且仓库内不得出现内置敏感物字面量。
+  #   · 命中即失败：命中 config / README / docs / 测试夹具等任意跟踪文件。
+  # ===========================================================================
+  pii-scan:
+    name: PII Scan（仓库敏感物扫描）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 仓库敏感物扫描（词表由 CI Secret 注入，不入库）
+        env:
+          AIKIT_PII_WORDS: ${{ secrets.AIKIT_PII_WORDS }}
+          AIKIT_PII_WORDFILE: ${{ secrets.AIKIT_PII_WORDFILE }}
+        run: |
+          python scripts/scan_repo_pii.py
 
   unit:
     name: Unit Tests（单元与回归）

@@ -96,7 +96,7 @@ def _fake_config(overrides: dict = None):
             "ORG":      "XXXX",
             "NAME":     "XXX",
         },
-        "bank_names":  ["郑州银行", "海峡银行", "中原银行"],
+        "bank_names":  ["示例甲银行", "示例乙银行", "示例丙银行"],
         "org_suffixes": ["部", "中心", "办公室"],
         "tokenizer": {"use_jieba": False},
     }
@@ -523,13 +523,13 @@ class TestAddressRules:
 
 class TestBankNameRules:
     def setup_method(self):
-        _fake_config({"bank_names": ["郑州银行", "海峡银行", "中原银行"]})
+        _fake_config({"bank_names": ["示例甲银行", "示例乙银行", "示例丙银行"]})
 
     def test_bank_name(self):
-        assert_redact("郑州银行", "XX银行")
+        assert_redact("示例甲银行", "XX银行")
 
     def test_bank_branch(self):
-        result = common_rules.apply_redactions("郑州银行福州支行")
+        result = common_rules.apply_redactions("示例甲银行福州支行")
         assert "XX银行" in result
 
     def test_generic_bank(self):
@@ -592,10 +592,10 @@ class TestCountedRedactions:
 
 class TestFilenameStem:
     def setup_method(self):
-        _fake_config({"bank_names": ["郑州银行"]})
+        _fake_config({"bank_names": ["示例甲银行"]})
 
     def test_bank_name_in_filename(self):
-        result = common_rules.redact_filename_stem("郑州银行项目文档")
+        result = common_rules.redact_filename_stem("示例甲银行项目文档")
         assert "XX银行" in result
 
     def test_date_in_filename(self):
@@ -844,7 +844,7 @@ class TestResetPatterns:
 class TestIntegration:
     def setup_method(self):
         _fake_config({
-            "bank_names": ["郑州银行", "海峡银行", "中原银行"],
+            "bank_names": ["示例甲银行", "示例乙银行", "示例丙银行"],
             "surname_pool": "赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜"
                             "戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐"
                             "费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄"
@@ -857,7 +857,7 @@ class TestIntegration:
     def test_financial_doc_sample(self):
         """模拟金融文档片段的综合脱敏。"""
         text = (
-            "郑州银行总行支持人员张明，联系人李华，手机13812345678，"
+            "示例甲银行总行支持人员张明，联系人李华，手机13812345678，"
             "电话0371-85519208，邮箱zhangming@zzbank.com，"
             "项目编号2022-004，日期2022/04/08至2022/04/10，"
             "地址：福建省福州市鼓楼区湖东街道恒力大厦，"

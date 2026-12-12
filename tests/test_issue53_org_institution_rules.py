@@ -22,13 +22,14 @@ test_issue53_org_institution_rules.py - Issue #53 回归测试（组织名与机
 
 同时锁定三条零劣化红线：
   · 上游 7 条验收用例逐条一致；
-  · #14 场景「关于郑州银行」→「关于XX银行」不退化；
+  · #14 场景「关于示例甲银行」→「关于XX银行」不退化；
   · 通用业务语料误伤不增加。
 
 运行方式：
     python3 -m pytest tests/test_issue53_org_institution_rules.py -v
 """
 
+import json
 import os
 import sys
 
@@ -39,6 +40,30 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
 
 import common_rules  # noqa: E402
+
+
+# ---------------------------------------------------------------------------
+# Issue #88（仓库敏感词治理）：配置化银行名单不再内联于 config.json，
+# 改由测试自身注入**中性占位机构名**，覆盖 D-12「配置化专名显式豁免」语义，
+# 同时保证仓库内不残留任何真实目标机构名。
+# ---------------------------------------------------------------------------
+
+BASE_CONFIG = json.loads(json.dumps(common_rules.get_config(), ensure_ascii=False))
+NEUTRAL_BANKS = ["示例甲银行", "示例乙银行", "示例丙银行"]
+
+
+def use_bank_config():
+    """临时注入配置化银行名单（中性占位名）并重建规则缓存。"""
+    cfg = json.loads(json.dumps(BASE_CONFIG, ensure_ascii=False))
+    cfg["bank_names"] = list(NEUTRAL_BANKS)
+    common_rules._CONFIG_CACHE = cfg
+    common_rules.reset_patterns()
+
+
+def restore_config():
+    """还原基线配置并重建规则缓存。"""
+    common_rules._CONFIG_CACHE = BASE_CONFIG
+    common_rules.reset_patterns()
 
 
 # ---------------------------------------------------------------------------
@@ -57,7 +82,7 @@ ACCEPTANCE_CASES = [
     # (§3.4 通道互斥断言)
     ("工商银行北京分行开业", "XX银行北京分行开业"),
     # (#14 不退化)
-    ("关于郑州银行", "关于XX银行"),
+    ("关于示例甲银行", "关于XX银行"),
 ]
 
 
@@ -65,7 +90,11 @@ ACCEPTANCE_CASES = [
                          ids=[c[0] for c in ACCEPTANCE_CASES])
 def test_issue53_acceptance_cases(src, expected):
     """上游 7 条验收用例逐条一致。"""
-    assert common_rules.apply_redactions(src) == expected
+    use_bank_config()
+    try:
+        assert common_rules.apply_redactions(src) == expected
+    finally:
+        restore_config()
 
 
 # ---------------------------------------------------------------------------
@@ -140,8 +169,12 @@ def test_bank_chain_not_split():
 
 
 def test_issue14_no_regression():
-    """#14 场景不退化：关于郑州银行 → 关于XX银行。"""
-    assert common_rules.apply_redactions("关于郑州银行") == "关于XX银行"
+    """#14 场景不退化：关于示例甲银行 → 关于XX银行。"""
+    use_bank_config()
+    try:
+        assert common_rules.apply_redactions("关于示例甲银行") == "关于XX银行"
+    finally:
+        restore_config()
 
 
 def test_literal_bank_branch_still_collapsed():

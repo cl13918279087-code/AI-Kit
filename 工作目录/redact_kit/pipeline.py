@@ -258,7 +258,7 @@ class RedactionPipeline:
 
             verification = self._quality_check(full_text, redacted_text)
             # P1.6 修复：标记假阳性风险
-            if redacted_text and ("海峡银行" in redacted_text or "海峡行" in redacted_text):
+            if redacted_text and ("示例乙银行" in redacted_text or "海峡行" in redacted_text):
                 verification["false_positive_risk"] = (
                     "editor_sdk 替换可能未落盘，验证到的可能是原文本而非脱敏后文本。"
                     "建议用 python-docx 重新读取输出文件进行独立验证。"
@@ -360,10 +360,10 @@ class RedactionPipeline:
         # 简单规则验证（无需 LLM）
         remaining_issues = []
 
-        # 检查海峡银行是否残留
-        if "海峡银行" in redacted_text or "海峡行" in redacted_text:
+        # 检查示例乙银行是否残留
+        if "示例乙银行" in redacted_text or "海峡行" in redacted_text:
             checks["bank_names_check"] = "FAIL"
-            remaining_issues.append("海峡银行仍有残留")
+            remaining_issues.append("示例乙银行仍有残留")
 
         # 检查日期格式是否被替换
         date_patterns = [

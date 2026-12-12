@@ -17,11 +17,8 @@
     "ORG": "XXXX",
     "NAME": "XXX"
   },
-  "bank_names": [
-    "郑州银行",
-    "海峡银行",
-    "中原银行"
-  ],
+  "bank_names": [],
+  "bank_names_file": "scripts/data/bank_names.txt",
   "org_suffixes": [
     "部",
     "中心",
@@ -11423,7 +11420,6 @@
       "南京银行",
       "杭州银行",
       "徽商银行",
-      "中原银行",
       "上海农村商业银行",
       "北京农村商业银行",
       "广州农村商业银行",

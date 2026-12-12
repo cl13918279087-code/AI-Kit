@@ -252,7 +252,7 @@ class EditorSDKExecutor:
                 results["skipped"] += 1
                 continue
 
-            # 检查是否已完全替换过（如海峡银行已被福建XX银行覆盖）
+            # 检查是否已完全替换过（如示例乙银行已被福建XX银行覆盖）
             if r["new"] in ["XX银行", "XXX", "YYYY/MM/DD"]:
                 # 特殊：检查 old 是否已经是脱敏格式
                 if "XX" in r["old"] or "XXX" in r["old"] or "YYYY" in r["old"]:

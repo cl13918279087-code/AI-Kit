@@ -8,7 +8,7 @@ All fixes in one shot:
   ②: Arabic dates → YYYY/MM/DD
   ③: XX银行股份有限公司 → XX银行
   ④: Real branch names in table 10 → XXX支行 / XXX支行本部
-  ①: Filename: 福建海峡银行 → XX银行
+  ①: Filename: 示例丁银行 → XX银行
 """
 
 import zipfile, shutil, re, os
@@ -16,7 +16,7 @@ from lxml import etree
 from docx import Document as DocxDoc
 
 # v4_final: .docx with full styles preserved, has P2 mis-redactions
-SRC = "/Users/clzxr/WorkBuddy/Claw/工作目录/福建海峡银行新核心项目第四轮业务演练切换操作指南V0.2_脱敏v4_final.doc"
+SRC = "/Users/clzxr/WorkBuddy/Claw/工作目录/示例丁银行新核心项目第四轮业务演练切换操作指南V0.2_脱敏v4_final.doc"
 WORK = "/Users/clzxr/WorkBuddy/Claw/工作目录/__v12_work.docx"
 FINAL = "/Users/clzxr/WorkBuddy/Claw/工作目录/XX银行新核心项目第四轮业务演练切换操作指南V0.2_脱敏v12.docx"
 
@@ -168,7 +168,7 @@ bad = [
     "仙游支行","泉州晋江支行","石狮支行","泉州南安支行","龙海支行","云霄支行",
     "福州晋安支行本部","福州台江支行本部",
     "313391080031","313405082027","313405682017",
-    "海峡银行","福建海峡","二〇二二年四月",
+    "示例乙银行","福建海峡","二〇二二年四月",
 ]
 still_bad = []
 for pat in bad:
