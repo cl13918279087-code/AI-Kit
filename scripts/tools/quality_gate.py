@@ -549,6 +549,22 @@ CORE_MODULES = (
 )
 
 
+def _normalize_cov_files(files: dict) -> dict:
+    """把覆盖率报告的文件键统一为「相对仓库根」的路径。
+
+    CI 用 `--cov=scripts` 生成相对路径键；本地若用绝对路径（--cov=/abs/path）
+    生成，键是绝对路径，核心模块匹配会全部落空 → 门禁误红。
+    这里统一归一化，两种写法都能命中同一批核心模块。
+    """
+    out: dict = {}
+    for key, val in files.items():
+        rel = key
+        if os.path.isabs(key):
+            rel = os.path.relpath(key, REPO_ROOT)
+        out[rel.replace(os.sep, "/")] = val
+    return out
+
+
 def check_coverage(coverage_file: str | None = None,
                    update: bool = False,
                    thresholds_path: str = COVERAGE_THRESHOLDS) -> int:
@@ -559,7 +575,7 @@ def check_coverage(coverage_file: str | None = None,
               f"（先跑 pytest --cov 并生成 json 报告）")
         return 1
     data = _load_json(cov_path, {}) or {}
-    files = data.get("files") or {}
+    files = _normalize_cov_files(data.get("files") or {})
     totals = data.get("totals") or {}
 
     measured: dict[str, float] = {}
@@ -751,7 +767,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("impact", help="变更影响面门禁")
     p.add_argument("--base", default=None, help="对比基线 git 引用")
 
-    sub.add_parser("all", help="依次执行全部门禁")
+    p = sub.add_parser("all", help="依次执行全部门禁")
+    p.add_argument("--coverage-file", default=None,
+                   help="覆盖率报告路径（默认 coverage.json）")
 
     args = ap.parse_args(argv)
     cmd = args.cmd or "all"
@@ -773,7 +791,7 @@ def main(argv: list[str] | None = None) -> int:
         for fn in (lambda: check_bare_except(),
                    lambda: check_ruff(strict=True),
                    lambda: check_mypy(strict=True),
-                   lambda: check_coverage(),
+                   lambda: check_coverage(coverage_file=args.coverage_file),
                    lambda: check_impact()):
             try:
                 r = fn()

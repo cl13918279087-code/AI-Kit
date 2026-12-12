@@ -774,6 +774,8 @@ def main():
     shred_input = False
     # 【Issue #85】清单密级：默认 masked（原文遮罩 + 指纹），full 须显式指定
     manifest_level = "masked"
+    # 【Issue #94】输入文件大小上限（MB）；None = 取 config 的 max_file_size
+    max_file_size = None
 
     args = sys.argv[1:]
     while args:
@@ -801,12 +803,22 @@ def main():
             manifest_level = arg.split("=", 1)[1]
         elif arg == "--manifest-level":
             manifest_level = args.pop(0)
+        elif arg.startswith("--max-file-size="):
+            max_file_size = arg.split("=", 1)[1]
+        elif arg == "--max-file-size":
+            max_file_size = args.pop(0)
         elif not arg.startswith("--"):
             files.append(arg)
 
     if not files:
         print("[错误] 请指定输入文件", file=sys.stderr)
         sys.exit(1)
+
+    # 【Issue #94】文件大小上限：写入环境变量（子进程继承）
+    if max_file_size:
+        import zip_guard
+        os.environ[zip_guard.ENV_MAX_FILE_SIZE] = str(max_file_size)
+        print(f"[资源保护] 输入文件大小上限: {max_file_size}")
 
     # 【Issue #85】清单密级取值校验：只认 summary / masked / full
     if manifest_level not in ("summary", "masked", "full"):

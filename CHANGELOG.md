@@ -51,6 +51,30 @@
   `pytest-cov`，`requirements-dev.lock.txt` 同步刷新（哈希锁定）。
 - 新增 `tests/test_issue93_quality_gate.py`（23 例）。
 
+### ⑩ 资源保护与文档口径（#94）
+
+- **zip bomb 防护（解压前体检）**：新增 `scripts/zip_guard.py`，`redact_word` /
+  `redact_excel` / `redact_ppt`（含嵌入对象递归解压）不再直接 `extractall`，
+  改为解压前体检——**条目数**（默认 50,000）、**单条目体积**（512MB）、
+  **总解压体积**（2GB）、**压缩比**（200:1）、**条目路径越界**五项，
+  任一项越界即**拒绝**（零磁盘写入、原因明确）。
+- **输入文件大小上限**：`config.json` 新增 `max_file_size`（MB，`0` = 不限制），
+  CLI 新增 `--max-file-size`（`redact_all.py` / `pipeline.py`，支持 `50` /
+  `50MB` / `1GB` 写法）；超限文件**整体拒绝**并给出明确错误，**不做部分处理**。
+  参数经环境变量 `AIKIT_MAX_FILE_SIZE` 传给批处理子进程（否则父进程限了、
+  子进程不限等于没限）。
+- **批处理并发按大小分档**：小文件（<50MB）满并行、大文件（50~200MB）≤2、
+  超大文件（≥200MB）串行——避免"一批大文件 × 满并行"打满内存。
+- **文档口径**：
+  - README 新增八项指标表，**每行带口径来源（文本级 / 门禁）与复跑日期**，
+    并注明「产物级指标未随本表复跑」；表格由 `scripts/tools/metrics_table.py`
+    自动生成，不手写、不漂移；
+  - `SKILL.md` 的 `Version`（对外发布标识）/ `version`（semver，装载契约）
+    差异说明此前已存在（#84 改进 4），本次复核确认无需改动；
+  - `requirements.txt` 引用的 `requirements.lock.txt` 已由 #91 补齐，
+    本次复核确认引用成立。
+- 新增 `tests/test_issue94_resource_guard.py`（22 例）。
+
 ### ① 清单密级分级（#85）
 
 - 清单输出从「全量原文」改为**三档密级**（`summary` / `masked` / `full`），

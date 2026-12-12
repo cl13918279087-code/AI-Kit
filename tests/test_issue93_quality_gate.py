@@ -389,3 +389,17 @@ def test_no_silent_return_in_metafile_functions():
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
+
+
+def test_coverage_file_keys_normalized(tmp_path):
+    """覆盖率报告的绝对路径键应被归一化为仓库相对路径。"""
+    import quality_gate
+
+    abs_key = os.path.join(quality_gate.REPO_ROOT, "scripts", "common_rules.py")
+    files = {abs_key: {"summary": {"num_statements": 100, "covered_lines": 90}}}
+    normalized = quality_gate._normalize_cov_files(files)
+    assert "scripts/common_rules.py" in normalized
+    assert os.path.join(quality_gate.REPO_ROOT, "scripts", "common_rules.py") not in normalized
+
+    rel = quality_gate._normalize_cov_files({"scripts/common_rules.py": {"summary": {}}})
+    assert "scripts/common_rules.py" in rel

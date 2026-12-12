@@ -38,6 +38,7 @@ from common_rules import apply_redactions_xml_aware
 from entity_detector import build_llm_detector
 from workdir import work_dir
 import secure_tmp
+import zip_guard
 import degradation
 import run_context
 
@@ -2036,6 +2037,8 @@ def redact_word(input_path: str, output_path: str = None,
     知道本次运行处于「灰区自动裁决」模式，从而在输出侧导出
     `decisions_pending.json` 决策留痕（合规审计用）。
     """
+    # 【Issue #94】文件大小上限：超限**拒绝整个文件**（不做部分处理）
+    zip_guard.enforce_max_file_size(input_path)
     detector = build_llm_detector()
     if manifest_override:
         _set_manifest_override(manifest_override)
