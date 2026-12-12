@@ -105,30 +105,60 @@ _CONFIG_CACHE: Optional[Dict[str, Any]] = None
 
 
 def _load_config() -> Dict[str, Any]:
+    """装载配置。
+
+    【Issue #92】配置已按规则域拆分到 `scripts/rules/*.json`，
+    本函数改为走 `config_loader.load_config()`：
+    `config.json`（通用配置）+ `rules/*.json`（规则域）→ 合并。
+
+    **非法配置启动即失败**（`ConfigError` → 退出码 2），不在运行中途暴露。
+
+    兼容：
+      · `AIKIT_CONFIG_PATH` 指定的**自定义**配置仍然只读该文件，
+        **不合并**仓库 rules/ —— 保证测试隔离语义不变（Issue #49）。
+    """
     global _CONFIG_CACHE
     if _CONFIG_CACHE is not None:
         return _CONFIG_CACHE
 
-    config_paths = [
-        Path(__file__).parent / "config.json",
-        Path(__file__).parent.parent / "config.json",
-        Path("config.json"),
-    ]
     # Issue #49：允许通过环境变量指定配置文件路径（测试隔离用）。
     # 测试不再覆写/删除仓库内真实 config.json，避免破坏性副作用。
     env_cfg = os.environ.get("AIKIT_CONFIG_PATH", "").strip()
     if env_cfg:
-        config_paths.insert(0, Path(env_cfg))
-    for p in config_paths:
+        p = Path(env_cfg)
         if p.exists():
             raw = p.read_text(encoding="utf-8")
             # 支持 ${ENV_VAR} 环境变量插值
-            raw = re.sub(r"\$\{(\w+)\}", lambda m: os.environ.get(m.group(1), m.group(0)), raw)
+            raw = re.sub(r"\$\{(\w+)\}",
+                         lambda m: os.environ.get(m.group(1), m.group(0)), raw)
             _CONFIG_CACHE = json.loads(raw)
             return _CONFIG_CACHE
+        print(f"[错误] AIKIT_CONFIG_PATH 指向的配置文件不存在：{p}",
+              file=sys.stderr)
+        raise SystemExit(2)
 
-    # fallback：使用内置默认值
-    _CONFIG_CACHE = {}
+    # 默认路径：config.json + rules/*.json 合并（Issue #92）
+    try:
+        from config_loader import load_config, ConfigError
+        _CONFIG_CACHE = load_config()
+    except ConfigError as e:
+        # 启动阶段即失败——非法配置绝不允许拖到运行中途
+        print(f"[错误] 配置非法，已终止：{e}", file=sys.stderr)
+        raise SystemExit(2)
+    except ImportError:
+        # 无 config_loader（极老的环境）：回退到直接读 config.json
+        for p in (Path(__file__).parent / "config.json",
+                  Path(__file__).parent.parent / "config.json",
+                  Path("config.json")):
+            if p.exists():
+                raw = p.read_text(encoding="utf-8")
+                raw = re.sub(r"\$\{(\w+)\}",
+                             lambda m: os.environ.get(m.group(1), m.group(0)), raw)
+                _CONFIG_CACHE = json.loads(raw)
+                return _CONFIG_CACHE
+        _CONFIG_CACHE = {}
+        return _CONFIG_CACHE
+
     return _CONFIG_CACHE
 
 

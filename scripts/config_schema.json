@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ai-kit.local/schemas/config.schema.json",
+  "title": "AI-Kit 脱敏配置 Schema（Issue #92）",
+  "description": "校验合并后的配置（config.json + rules/*.json）。任何字段含义变更都应伴随 schema_version 递增。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "ruleset_version",
+    "replacement",
+    "llm",
+    "name_rule_mode"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "配置结构版本，major.minor；结构不兼容变更时递增 major"
+    },
+    "ruleset_version": {
+      "type": "string",
+      "description": "规则集语义版本；规则行为变更时递增"
+    },
+    "replacement": {
+      "type": "object",
+      "description": "各类敏感值的脱敏占位符",
+      "required": ["ID_CARD", "MOBILE", "PHONE", "EMAIL", "NAME", "ORG", "DATE"],
+      "properties": {
+        "ID_CARD": {"type": "string"},
+        "MOBILE": {"type": "string"},
+        "PHONE": {"type": "string"},
+        "EMAIL": {"type": "string"},
+        "NAME": {"type": "string"},
+        "ORG": {"type": "string"},
+        "DATE": {"type": "string"},
+        "BANK": {"type": "string"},
+        "LOCATION": {"type": "string"},
+        "IP": {"type": "string"},
+        "MAC": {"type": "string"}
+      }
+    },
+    "llm": {
+      "type": "object",
+      "description": "LLM 通道配置（默认关闭）",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "base_url": {"type": "string"},
+        "model": {"type": "string"}
+      }
+    },
+    "tokenizer": {
+      "type": "object",
+      "description": "分词器配置"
+    },
+    "name_rule_mode": {
+      "type": "string",
+      "description": "姓名规则模式"
+    }
+  }
+}

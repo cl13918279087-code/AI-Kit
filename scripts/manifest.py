@@ -135,6 +135,25 @@ class RedactionManifest:
         self.filename = filename
         self.manifest_level = level if level in MANIFEST_LEVELS else DEFAULT_MANIFEST_LEVEL
         self.created_at = time.strftime("%Y-%m-%d %H:%M:%S")
+        # ---- 追溯三元组（Issue #92）----
+        # 清单须能回答"这份报告是谁、用哪版规则、什么配置产出的"：
+        #   ruleset_version —— 规则集语义版本（config 内显式字段）
+        #   config_sha256  —— 合并后配置的规范化指纹
+        #   git_commit     —— 产出该报告的代码提交 SHA
+        # 取不到时填 "unknown"，**不阻塞**脱敏（但 doctor 会报出）。
+        self.ruleset_version = "unknown"
+        self.config_sha256 = "unknown"
+        self.git_commit = "unknown"
+        self.schema_version = "unknown"
+        try:
+            import build_info
+            _trace = build_info.trace_block()
+            self.ruleset_version = _trace.get("ruleset_version", "unknown")
+            self.config_sha256 = _trace.get("config_sha256", "unknown")
+            self.git_commit = _trace.get("git_commit", "unknown")
+            self.schema_version = _trace.get("schema_version", "unknown")
+        except Exception:  # noqa: BLE001 —— 追溯信息缺失不得阻断脱敏
+            pass
         self.entities: List[SensitiveEntity] = []
         self.image_items: List[ImageSensitiveItem] = []
         self.unresolved: List[UnresolvedItem] = []
@@ -241,6 +260,12 @@ class RedactionManifest:
             "manifest_level": lvl,
             # 清单密级等同原件（references/redaction_spec.md）
             "classification": "SENSITIVE-EQUIVALENT",
+            # ---- 追溯三元组（Issue #92）----
+            # 回答"这份报告是谁、用哪版规则、什么配置产出的"
+            "ruleset_version": self.ruleset_version,
+            "config_sha256": self.config_sha256,
+            "git_commit": self.git_commit,
+            "schema_version": self.schema_version,
             "stats": self.stats,
             "total_characters": self.total_characters,
             "redacted_characters": self.redacted_characters,

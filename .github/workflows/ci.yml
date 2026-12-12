@@ -293,6 +293,69 @@ jobs:
               sys.exit(1)
           PY
 
+  # ===========================================================================
+  # ruleset：规则配置校验 + 规则变更必须带 CHANGELOG 条目（Issue #92）
+  # ---------------------------------------------------------------------------
+  # 【为什么必须有这道流水线】
+  #   Issue #92 查出：清单里没有 ruleset_version / config_sha256 / git_commit，
+  #   拿到三个月前的报告无法判断当时用的是哪版规则；config.json 是 1.1 万行、
+  #   34 键的巨型文件，规则/阈值/词表混放且无 schema 版本。
+  #   拆分后仍需守住两条底线，否则拆分只是"把问题换了地方"：
+  #     1. 配置必须能通过 schema 校验——**非法配置在启动阶段就失败**，
+  #        而不是等到某份文档跑批时才发现；
+  #     2. 规则文件一旦变更，必须同时改 CHANGELOG——否则「用了哪版规则」
+  #        这个追溯字段只对"记得写 changelog 的人"成立。
+  # ===========================================================================
+  ruleset:
+    name: Ruleset（配置校验 + 变更留痕）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 配置 schema 校验（非法配置启动即失败）
+        run: |
+          python scripts/config_loader.py --check
+          python scripts/config_loader.py --fingerprint
+
+      - name: 规则变更必须带 CHANGELOG 条目
+        run: |
+          python - <<'PY'
+          import subprocess, sys
+
+          def sh(*args):
+              r = subprocess.run(args, capture_output=True, text=True)
+              return r.stdout.strip()
+
+          base = sh("git", "merge-base", "HEAD", "origin/main")
+          if not base:
+              print("[提示] 找不到 merge-base，跳过本次变更检查")
+              sys.exit(0)
+          changed = sh("git", "diff", "--name-only", f"{base}..HEAD").splitlines()
+          rule_files = [f for f in changed
+                        if f.startswith("scripts/rules/")
+                        or f in ("scripts/config.json", "scripts/common_rules.py")]
+          if not rule_files:
+              print("[OK] 本次变更未触及规则文件，无需 CHANGELOG 条目")
+              sys.exit(0)
+          if "CHANGELOG.md" in changed:
+              print("[OK] 规则变更已附带 CHANGELOG.md 条目")
+              print("     变更的规则文件:", ", ".join(rule_files))
+              sys.exit(0)
+          print("[FAIL] 规则文件变更但未附带 CHANGELOG.md 条目：")
+          for f in rule_files:
+              print("  -", f)
+          print("请在 CHANGELOG.md 的 [Unreleased] 段补记本次规则变更，")
+          print("并按需递增 config.json 的 ruleset_version / schema_version。")
+          sys.exit(1)
+          PY
+
   unit:
     name: Unit Tests（单元与回归）
     runs-on: ubuntu-latest

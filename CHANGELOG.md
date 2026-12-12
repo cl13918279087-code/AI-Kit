@@ -6,6 +6,23 @@
 > v1.5.0（2026-11-08）为当前最新 Release。
 > 内网 Agent 按 semver 判"是否最新"时，以本节版本号为准。
 
+### ⑧ 规则追溯与配置分域（#92）
+
+- **清单新增追溯三元组**：`ruleset_version` / `config_sha256` / `git_commit`
+  （另含 `schema_version`）——拿到一份三个月前的报告，能明确回答"当时用的是
+  哪版规则、什么配置、哪次构建"。`git_commit` 优先取包内 `BUILD_INFO.json`
+  （构建期注入），其次环境变量 `AIKIT_BUILD_COMMIT`，再次开发态 `git rev-parse HEAD`。
+- **配置按规则域拆分**：`scripts/rules/` 下 `name` / `id_card` / `contact` /
+  `organization` / `date` 五个域文件为规则真源；`scripts/config.json` 是
+  **自动生成的完整快照**（加载时合并以保持兼容），改动规则只动小文件，
+  改完跑 `scripts/tools/sync_config.py` 刷新快照即可。
+- **配置 schema 化**：`scripts/config_schema.json` + `scripts/config_loader.py`，
+  非法配置**在启动阶段即失败**（`ConfigError` → 退出码 2），不再拖到某份文档
+  跑批时才暴露；快照与真源漂移同样启动即失败（防"改了 rules/ 忘了刷新快照"）。
+- **CI 新增 `ruleset` 作业**：配置 schema 校验 + 「规则文件变更必须同时改
+  CHANGELOG.md」强制检查——否则追溯字段只对"记得写 changelog 的人"成立。
+- 新增 `tests/test_issue92_traceability.py`（22 例）。
+
 ### ① 清单密级分级（#85）
 
 - 清单输出从「全量原文」改为**三档密级**（`summary` / `masked` / `full`），
