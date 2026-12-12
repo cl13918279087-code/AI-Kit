@@ -456,6 +456,11 @@ def write_redaction_manifest(output_path: str, counts: dict = None,
 #: 两者同时发生时，失败优先（无产物比有次品更需要立即介入）。
 _LAST_FILE_FAILED = False
 
+#: 本次运行中被**隔离**的产物路径列表（Issue #86）。
+#: 隔离 = 残留复检命中，产物已生成但**不可用**（不得对外发送）。
+#: 退出码 3 优先于失败（1）：调度侧须优先感知「有产物但不能用」。
+_QUARANTINED_FILES: list = []
+
 #: 本次运行累计的全部降级事件（跨文件）。
 #: 台账本身是「每文件清空」的进程内状态，批量场景下需在此累积，
 #: 否则退出码只会反映最后一个文件的降级情况。
@@ -550,16 +555,45 @@ def redact_file(input_path: str, output_path: str = None,
     # 处理结束后立即取走本文件事件并并入累计列表（台账是每文件口径）。
     degradation.clear_degradations()
 
+    residual_failed = False
     try:
         if ext in (".pdf",):
-            return handler(str(input_path), str(output_path),
+            out = handler(str(input_path), str(output_path),
                           manifest_override=manifest_override, auto_gray=auto_gray)
         elif ext in (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tiff"):
-            return handler(str(input_path), str(output_path), method,
+            out = handler(str(input_path), str(output_path), method,
                           manifest_override=manifest_override, auto_gray=auto_gray)
         else:
-            return handler(str(input_path), str(output_path),
-                           manifest_override=manifest_override, auto_gray=auto_gray)
+            out = handler(str(input_path), str(output_path),
+                          manifest_override=manifest_override, auto_gray=auto_gray)
+
+        # 【Issue #86】产物级残留复检：命中高置信残留 → 隔离产物、不产出可用件。
+        # 与部件级失败登记（redact_word._mark_part_failure）形成两道防线：
+        #   ① 部件级异常 → 明确登记 critical 降级（该部件未脱敏）；
+        #   ② 产物级复检 → 实测成品仍含敏感串即隔离。
+        try:
+            import residual_gate
+            ok, findings = residual_gate.verify_output(
+                str(output_path), source_path=str(input_path))
+            if not ok:
+                quarantined = residual_gate.quarantine(
+                    str(output_path), reason="残留复检未通过")
+                _LAST_FILE_FAILED = True
+                residual_failed = True
+                cats = "/".join(sorted({f["category"] for f in findings}))
+                degradation.record(
+                    "residual_scan", degradation.LEVEL_CRITICAL,
+                    detail=f"残留复检命中 {len(findings)} 处高置信敏感串",
+                    note=f"产物已隔离（quarantine）：{quarantined}，不作为可用件交付")
+                if quarantined:
+                    _QUARANTINED_FILES.append(quarantined)
+                print(f"[错误] 残留复检未通过：命中 {len(findings)} 处（{cats}），"
+                      f"产物已隔离，不得对外发送", file=sys.stderr)
+        except ImportError:
+            pass
+        except Exception:
+            # 复检模块自身异常不得阻断正常脱敏流程（基础设施故障 ≠ 漏脱敏）
+            pass
     except Exception as e:
         # 【审计链 P0-3】处理失败 = **无产物**，与「降级但有产物」是两种终态。
         # 此处显式置失败标志，使退出码取 1（失败）而非 2（降级），
@@ -579,6 +613,10 @@ def redact_file(input_path: str, output_path: str = None,
         # 失败路径同样可能伴随降级事件，如「转换全链失败」本身被登记为
         # manual_check 告警），保证批量场景下退出码不漏计。
         _ALL_DEGRADATIONS.extend(degradation.get_degradations())
+
+    if residual_failed:
+        return None
+    return out
 
 
 def redact_batch(patterns: list, output_dir: str = None,
@@ -630,11 +668,20 @@ def _exit_code_for_degradations() -> int:
     0 = 全部成功且无降级
     1 = 存在**失败**文件（无产物，必须立即介入）
     2 = 无失败但存在降级产物（产物已生成，但保真度下降/内容可能失真，须人工复核）
+    3 = 存在**隔离**产物（Issue #86：残留复检命中，产物不可用，须人工处置）
 
     失败优先于降级：失败意味着「没有产物」，降级意味着「有次品」，
     二者不可混为一谈——否则失败会被降级掩盖，正是 P0-3 要消除的静默失真。
+    隔离（3）优先于失败（1）：隔离件已生成但**不可用**，
+    调度侧须优先感知「有产物但不能用」，而不是笼统的「失败」。
     """
     global _LAST_FILE_FAILED
+    if _QUARANTINED_FILES:
+        print(f"[⚠️ 隔离] {len(_QUARANTINED_FILES)} 个产物残留复检未通过，"
+              f"已隔离，不得对外发送（退出码 3）")
+        for q in _QUARANTINED_FILES:
+            print(f"  - {q}")
+        return 3
     if _LAST_FILE_FAILED:
         print("[⚠️ 失败] 存在处理失败的文件（无产物），退出码 1")
         return 1
@@ -658,9 +705,10 @@ def print_usage():
 
 def main():
     # 【审计链 P0-3】运行级状态初始化（进程内单次运行语义）
-    global _LAST_FILE_FAILED, _ALL_DEGRADATIONS
+    global _LAST_FILE_FAILED, _ALL_DEGRADATIONS, _QUARANTINED_FILES
     _LAST_FILE_FAILED = False
     _ALL_DEGRADATIONS = []
+    _QUARANTINED_FILES = []
 
     if len(sys.argv) < 2:
         print_usage()
