@@ -60,6 +60,17 @@ DEFAULT_TTL_HOURS = 24
 #: 目录内记录属主进程的文件名
 _OWNER_FILE = ".secure_tmp_owner"
 
+#: 公开常量——调用方在「把临时目录内容打包进交付产物」时必须排除本文件。
+#:
+#: 【为什么需要公开】`mkdtemp_secure()` 会在临时目录根部写一个
+#: `.secure_tmp_owner` 标记文件（记录属主 PID 与创建时间，供启动清扫
+#: 判定「属主是否还活着」）。若调用方直接对该目录 `rglob("*")` 打包，
+#: 这个**内部实现细节会被打进交付产物**——.docx / .xlsx 里多出一个
+#: 无意义的隐藏文件，且泄露了处理机的 PID 与时间戳。
+#: 典型受害点：redact_word.py 的 `_repack_docx()` 与
+#: `_redact_ole_docx_inplace()` / `_redact_ole_zip_inplace()`。
+OWNER_FILE_NAME = _OWNER_FILE
+
 #: 已登记（待兜底清理）的临时目录
 _registry: List[str] = []
 

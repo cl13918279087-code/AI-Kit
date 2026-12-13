@@ -84,6 +84,11 @@ def redact_xlsx(input_path: str, output_path: str) -> dict:
         # 重新打包（保持 ZIP 压缩级别）
         with zipfile.ZipFile(output_path, "w", zipfile.ZIP_DEFLATED) as zf:
             for fp in sorted(tmp_dir.rglob("*")):
+                # 排除 secure_tmp 的属主标记文件——它只是临时目录的内部
+                # 簿记（PID + 创建时间），不该混进交付产物，更不该泄露
+                # 处理机的 PID。
+                if fp.name == secure_tmp.OWNER_FILE_NAME:
+                    continue
                 if fp.is_file():
                     arcname = str(fp.relative_to(tmp_dir))
                     zf.write(fp, arcname)

@@ -1653,6 +1653,9 @@ def _redact_ole_docx_inplace(ole_file: Path, pkg_data: bytes) -> None:
         out_buf = io.BytesIO()
         with _zf.ZipFile(out_buf, "w", _zf.ZIP_DEFLATED) as zf:
             for fp in sorted(_tmp.rglob("*")):
+                # 排除 secure_tmp 属主标记文件（见 _repack_docx 注释）
+                if fp.name == secure_tmp.OWNER_FILE_NAME:
+                    continue
                 if fp.is_file():
                     zf.write(fp, str(fp.relative_to(_tmp)))
         ole_file.write_bytes(out_buf.getvalue())
@@ -1724,9 +1727,15 @@ def _repack_docx(tmp_dir: Path, output_path: str) -> None:
     try:
         with zipfile.ZipFile(work_path, "w", zipfile.ZIP_DEFLATED) as zf:
             for fp in sorted(tmp_dir.rglob("*")):
-                if fp.is_file():
-                    arcname = str(fp.relative_to(tmp_dir))
-                    zf.write(fp, arcname)
+                if not fp.is_file():
+                    continue
+                # 排除 secure_tmp 的属主标记文件——它只是临时目录的内部
+                # 簿记（PID + 创建时间），不该混进交付产物，更不该泄露
+                # 处理机的 PID。
+                if fp.name == secure_tmp.OWNER_FILE_NAME:
+                    continue
+                arcname = str(fp.relative_to(tmp_dir))
+                zf.write(fp, arcname)
     except Exception:
         if Path(work_path).exists():
             try:
