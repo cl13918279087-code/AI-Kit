@@ -62,8 +62,9 @@ import re
 import subprocess
 import sys
 import zipfile
+from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_REL = "scripts/config.json"
@@ -72,7 +73,7 @@ CONFIG_REL = "scripts/config.json"
 # 内置敏感物清单（运行时拼接，源码中不出现字面量）
 # ---------------------------------------------------------------------------
 
-_BUILTIN_LEAK_TOKENS: List[str] = [
+_BUILTIN_LEAK_TOKENS: list[str] = [
     "郑" + "州" + "银" + "行",
     "海" + "峡" + "银" + "行",
     "中" + "原" + "银" + "行",
@@ -131,9 +132,9 @@ _SURNAMES: str = (
     "国文寇广禄阙东欧殳沃利蔚越夔隆师巩厍聂晁勾敖融冷訾辛阚那简饶空曾"
     "毋沙乜养鞠须丰巢关蒯相查后荆红游竺权逯盖益桓公"
 )
-_SURNAME_SET: Set[str] = set(_SURNAMES)
+_SURNAME_SET: set[str] = set(_SURNAMES)
 # 复姓（作为整体前缀判断）
-_COMPOUND_SURNAMES: Tuple[str, ...] = (
+_COMPOUND_SURNAMES: tuple[str, ...] = (
     "欧阳", "太史", "端木", "上官", "司马", "东方", "独孤", "南宫",
     "万俟", "闻人", "夏侯", "诸葛", "尉迟", "公羊", "赫连", "澹台",
     "皇甫", "宗政", "濮阳", "公冶", "太叔", "申屠", "公孙", "慕容",
@@ -167,7 +168,7 @@ def _log(verbose: bool, msg: str) -> None:
         print(msg)
 
 
-def _git_tracked_files(repo: Path) -> List[Path]:
+def _git_tracked_files(repo: Path) -> list[Path]:
     """返回 git 跟踪的文件列表；非 git 仓库则退化为目录遍历。"""
     try:
         out = subprocess.run(
@@ -179,7 +180,7 @@ def _git_tracked_files(repo: Path) -> List[Path]:
             return [repo / r for r in rels]
     except Exception:  # noqa: BLE001 — git 不可用时退化为遍历
         pass
-    files: List[Path] = []
+    files: list[Path] = []
     for p in repo.rglob("*"):
         if not p.is_file():
             continue
@@ -209,9 +210,9 @@ def _read_text(path: Path) -> str:
         return ""
 
 
-def _load_words(args: argparse.Namespace) -> List[str]:
+def _load_words(args: argparse.Namespace) -> list[str]:
     """加载外部（私有）敏感词表：命令行 > 环境变量。"""
-    words: List[str] = []
+    words: list[str] = []
 
     def _add(text: str) -> None:
         for w in text.replace("\r", "\n").replace(",", "\n").split("\n"):
@@ -242,9 +243,9 @@ def _load_words(args: argparse.Namespace) -> List[str]:
 # 检查项
 # ---------------------------------------------------------------------------
 
-def check_config_shape(repo: Path) -> List[str]:
+def check_config_shape(repo: Path) -> list[str]:
     """结构检查：config.json 的 bank_names 必须为空，目标机构名只允许外部注入。"""
-    problems: List[str] = []
+    problems: list[str] = []
     cfg_path = repo / CONFIG_REL
     if not cfg_path.exists():
         return [f"{CONFIG_REL} 不存在"]
@@ -274,13 +275,13 @@ def check_config_shape(repo: Path) -> List[str]:
 
 
 def scan_words(repo: Path, files: Sequence[Path], words: Iterable[str],
-               verbose: bool = False, show_words: bool = False) -> List[str]:
+               verbose: bool = False, show_words: bool = False) -> list[str]:
     """按敏感词扫描文件，返回命中描述列表。
 
     `show_words=False`（默认）时命中只报长度不报词本身——
     避免 CI 日志（公开可见）二次泄露敏感词。
     """
-    hits: List[str] = []
+    hits: list[str] = []
     word_list = [w for w in words if w]
     if not word_list:
         return hits
@@ -305,16 +306,16 @@ def scan_words(repo: Path, files: Sequence[Path], words: Iterable[str],
 # 名册检测（Issue #96 / #97）
 # ---------------------------------------------------------------------------
 
-_COMMON_DICT_CACHE: Dict[str, Optional[Set[str]]] = {}
+_COMMON_DICT_CACHE: dict[str, set[str] | None] = {}
 
 
-def _load_common_dict(repo: Path) -> Optional[Set[str]]:
+def _load_common_dict(repo: Path) -> set[str] | None:
     """加载公共人名词典（公开语料），用于计算重合率。缺失时返回 None。"""
     key = str(repo)
     if key in _COMMON_DICT_CACHE:
         return _COMMON_DICT_CACHE[key]
     path = repo / COMMON_DICT_REL
-    result: Optional[Set[str]] = None
+    result: set[str] | None = None
     if path.exists():
         try:
             words = set()
@@ -357,7 +358,7 @@ def _surname_ratio(values: Sequence[str]) -> float:
     return hit / len(values)
 
 
-def _overlap_ratio(values: Sequence[str], common: Optional[Set[str]]) -> Optional[float]:
+def _overlap_ratio(values: Sequence[str], common: set[str] | None) -> float | None:
     """返回与公共词典的重合率；无词典或样本为空时返回 None。"""
     if not common or not values:
         return None
@@ -375,7 +376,7 @@ def _overlap_ratio(values: Sequence[str], common: Optional[Set[str]]) -> Optiona
 
 
 def _judge_roster(key: str, values: Sequence[str],
-                  common: Optional[Set[str]]) -> Optional[Dict[str, Any]]:
+                  common: set[str] | None) -> dict[str, Any] | None:
     """判定一组字符串是否为真实名册。命中则返回描述字典，否则 None。
 
     两条独立触发路径：
@@ -406,7 +407,7 @@ def _judge_roster(key: str, values: Sequence[str],
     return None
 
 
-def _walk_json_lists(node: Any, path: str = "$") -> Iterable[Tuple[str, List[str]]]:
+def _walk_json_lists(node: Any, path: str = "$") -> Iterable[tuple[str, list[str]]]:
     """递归遍历 JSON，产出 (路径, 字符串列表) 对。"""
     if isinstance(node, dict):
         for k, v in node.items():
@@ -419,13 +420,13 @@ def _walk_json_lists(node: Any, path: str = "$") -> Iterable[Tuple[str, List[str
                 yield from _walk_json_lists(v, f"{path}[{i}]")
 
 
-def detect_rosters_in_json(text: str, common: Optional[Set[str]]) -> List[Dict[str, Any]]:
+def detect_rosters_in_json(text: str, common: set[str] | None) -> list[dict[str, Any]]:
     """在 JSON 文本中检测名册形态的字符串数组。"""
     try:
         data = json.loads(text)
     except Exception:  # noqa: BLE001 — 非法 JSON 交由其他检查处理
         return []
-    findings: List[Dict[str, Any]] = []
+    findings: list[dict[str, Any]] = []
     for path, values in _walk_json_lists(data):
         # 只保留最后一级键名做形态判断（避免 `$.a.b` 之类干扰）
         key = path.split(".")[-1].split("[")[0]
@@ -436,7 +437,7 @@ def detect_rosters_in_json(text: str, common: Optional[Set[str]]) -> List[Dict[s
     return findings
 
 
-def detect_roster_in_text(text: str, common: Optional[Set[str]]) -> Optional[Dict[str, Any]]:
+def detect_roster_in_text(text: str, common: set[str] | None) -> dict[str, Any] | None:
     """在纯文本（每行一个条目）中检测名册形态。"""
     lines = [ln.strip() for ln in text.splitlines()]
     values = [ln for ln in lines if ln and not ln.startswith("#")]
@@ -446,10 +447,10 @@ def detect_roster_in_text(text: str, common: Optional[Set[str]]) -> Optional[Dic
 
 
 def check_name_rosters(repo: Path, files: Sequence[Path],
-                       verbose: bool = False) -> List[Dict[str, Any]]:
+                       verbose: bool = False) -> list[dict[str, Any]]:
     """扫描仓库受控文件，返回所有名册命中（不打印名册内容）。"""
     common = _load_common_dict(repo)
-    findings: List[Dict[str, Any]] = []
+    findings: list[dict[str, Any]] = []
     for f in files:
         if f.suffix.lower() not in (".json", ".txt"):
             continue
@@ -473,7 +474,7 @@ def check_name_rosters(repo: Path, files: Sequence[Path],
     return findings
 
 
-def format_finding(hit: Dict[str, Any]) -> str:
+def format_finding(hit: dict[str, Any]) -> str:
     """把命中格式化为一行描述（只报数量与指纹，不报条目内容）。"""
     overlap = hit.get("overlap")
     ov = "未知" if overlap is None else f"{overlap:.2%}"
@@ -482,7 +483,7 @@ def format_finding(hit: Dict[str, Any]) -> str:
             f"{hit['count']} 条（与公共词典重合率 {ov}，{hit.get('reason', '')}）")
 
 
-def load_baseline(repo: Path) -> Set[Tuple[str, str]]:
+def load_baseline(repo: Path) -> set[tuple[str, str]]:
     """加载存量名册基线，返回 {(路径, 位置)} 集合。"""
     path = repo / BASELINE_REL
     if not path.exists():
@@ -492,16 +493,16 @@ def load_baseline(repo: Path) -> Set[Tuple[str, str]]:
     except Exception:  # noqa: BLE001
         return set()
     entries = data.get("entries") if isinstance(data, dict) else None
-    out: Set[Tuple[str, str]] = set()
+    out: set[tuple[str, str]] = set()
     for item in entries or []:
         if isinstance(item, dict):
             out.add((str(item.get("path", "")), str(item.get("where", ""))))
     return out
 
 
-def scan_package(zip_path: Path, verbose: bool = False) -> List[str]:
+def scan_package(zip_path: Path, verbose: bool = False) -> list[str]:
     """扫描分发包内部的名册（Issue #96：发布产物同样要过门禁）。"""
-    problems: List[str] = []
+    problems: list[str] = []
     if not zip_path.exists():
         return [f"分发包不存在：{zip_path}"]
     common = _load_common_dict(REPO_ROOT)
@@ -531,7 +532,7 @@ def scan_package(zip_path: Path, verbose: bool = False) -> List[str]:
     return problems
 
 
-def check_manifest_stripped(manifest_path: Path) -> List[str]:
+def check_manifest_stripped(manifest_path: Path) -> list[str]:
     """断言 manifest 声明 pii_stripped=true（Issue #96 发布断言）。"""
     if not manifest_path.exists():
         return [f"manifest 不存在：{manifest_path}"]
@@ -551,7 +552,7 @@ def check_manifest_stripped(manifest_path: Path) -> List[str]:
 def _main_package(args: argparse.Namespace) -> int:
     """分发包模式：名册检测 + `pii_stripped` 断言（Issue #96）。"""
     pkg = Path(args.package).expanduser().resolve()
-    problems: List[str] = []
+    problems: list[str] = []
     if args.manifest:
         problems += check_manifest_stripped(Path(args.manifest).expanduser().resolve())
     problems += scan_package(pkg, args.verbose)
@@ -592,7 +593,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     files = _git_tracked_files(repo)
-    problems: List[str] = []
+    problems: list[str] = []
 
     # 1) 结构检查
     problems += check_config_shape(repo)

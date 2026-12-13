@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 test_issue96_release_pii.py — Issue #96 回归测试（发布构建必须剥离 PII）
 

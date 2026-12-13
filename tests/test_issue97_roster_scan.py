@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 test_issue97_roster_scan.py — Issue #97 回归测试（名册检测）
 

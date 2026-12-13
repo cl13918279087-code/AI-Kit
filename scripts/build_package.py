@@ -36,7 +36,7 @@ import sys
 import time
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 PKG_ROOT = Path(__file__).resolve().parent.parent
 sys_version = "1.0.0"
@@ -205,7 +205,7 @@ ENTRY_NAME_ASCII_REQUIRED = True
 #   不改写 scripts/data/common_name_dict.txt —— 那是 Apache-2.0 公共语料，
 #   与客户无关；里面与客户文档同名的条目属巧合，不是 PII。
 #
-TEXT_REDACTIONS: List[Tuple[str, str]] = [
+TEXT_REDACTIONS: list[tuple[str, str]] = [
     # --- 客户机构名 ---
     ("示例丁银行", "XX银行"),
     ("示例甲银行", "XX银行"),
@@ -223,7 +223,7 @@ TEXT_REDACTIONS: List[Tuple[str, str]] = [
 #   动态推导：覆盖 config 的 full_name_list / extra_name_list（名单一改就跟随）
 #   静态表：覆盖**已从名单中移除、但仍留在注释与文档里**的历史案例人名
 #   两者取并集，缺一不可。
-CASE_NAME_STATIC: List[Tuple[str, str]] = [
+CASE_NAME_STATIC: list[tuple[str, str]] = [
     ("王根利", "示例人名甲"),
     ("樊霖", "示例人名乙"),
     ("蔡新发", "示例人名丙"),
@@ -245,13 +245,13 @@ CASE_NAME_STATIC: List[Tuple[str, str]] = [
 _CASE_NAME_PLACEHOLDER = "示例人名"
 
 
-def _case_name_redactions(cfg: Dict[str, Any]) -> List[Tuple[str, str]]:
+def _case_name_redactions(cfg: dict[str, Any]) -> list[tuple[str, str]]:
     """推导「客户人名 -> 通用占位」改写规则 = 动态名单推导 ∪ 静态案例表。
 
     动态部分：从配置的两份客户名单推导（名单一改就自动跟随，不漏项）；
     静态部分：覆盖已从名单移除、但仍留在注释与文档里的历史案例人名。
     """
-    names: List[str] = []
+    names: list[str] = []
     seen = set()
     for key in ("full_name_list", "extra_name_list"):
         for n in (cfg.get(key) or []):
@@ -262,14 +262,14 @@ def _case_name_redactions(cfg: Dict[str, Any]) -> List[Tuple[str, str]]:
     names.sort(key=len, reverse=True)
     dynamic = [(n, _CASE_NAME_PLACEHOLDER) for n in names]
 
-    static: List[Tuple[str, str]] = []
+    static: list[tuple[str, str]] = []
     for src, dst in CASE_NAME_STATIC:
         if src not in seen:
             static.append((src, dst))
     return dynamic + static
 
 
-def sanitize_text(data: bytes, extra_rules: Optional[List[Tuple[str, str]]] = None,
+def sanitize_text(data: bytes, extra_rules: list[tuple[str, str]] | None = None,
                  apply_case_names: bool = True) -> bytes:
     """改写文本中的客户案例引用（机构名 / 案例人名）。
 
@@ -347,7 +347,7 @@ def _sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
-def collect_build_env() -> Dict[str, Any]:
+def collect_build_env() -> dict[str, Any]:
     """采集构建环境（Python 版本 + 当前环境已安装的关键依赖版本）。
 
     【为什么记录「当前环境已安装版本」而不是「lock 里的版本」】
@@ -358,14 +358,14 @@ def collect_build_env() -> Dict[str, Any]:
     """
     import importlib.metadata as md
 
-    env: Dict[str, Any] = {
+    env: dict[str, Any] = {
         "python_version": "{}.{}.{}".format(*sys.version_info[:3]),
         "python_implementation": platform.python_implementation(),
         "platform": platform.platform(),
         "dependencies": {},
     }
     # 关键依赖 = 必装 + 可选声明里的包名，取当前环境实际装到的版本
-    names: List[str] = []
+    names: list[str] = []
     for rel in ("requirements.txt", "requirements-optional.txt"):
         p = PKG_ROOT / rel
         if not p.exists():
@@ -385,13 +385,13 @@ def collect_build_env() -> Dict[str, Any]:
     return env
 
 
-def lock_info() -> Dict[str, Any]:
+def lock_info() -> dict[str, Any]:
     """返回 {sha256, present, pins} —— lock 文件摘要与 pin 清单。"""
     p = PKG_ROOT / LOCK_FILE
     if not p.exists():
         return {"sha256": None, "present": False, "pins": {}}
-    pins: Dict[str, str] = {}
-    cur: Optional[str] = None
+    pins: dict[str, str] = {}
+    cur: str | None = None
     for raw in p.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -403,9 +403,9 @@ def lock_info() -> Dict[str, Any]:
     return {"sha256": _sha256_of(p), "present": True, "pins": pins}
 
 
-def dev_lock_info() -> Dict[str, Any]:
+def dev_lock_info() -> dict[str, Any]:
     """可选 / 开发期 lock 的摘要（内网投产不需要，但随包留存以便内网自测）。"""
-    out: Dict[str, Any] = {}
+    out: dict[str, Any] = {}
     for key, rel in (("optional", OPT_LOCK_FILE), ("dev", DEV_LOCK_FILE)):
         p = PKG_ROOT / rel
         out[f"{key}_sha256"] = _sha256_of(p) if p.exists() else None
@@ -557,9 +557,9 @@ def _as_posix(rel: str) -> str:
     return rel.replace("\\", "/")
 
 
-def collect_files(include_dev: bool) -> List[Tuple[Path, str]]:
+def collect_files(include_dev: bool) -> list[tuple[Path, str]]:
     """收集待打包文件，返回 (源路径, 包内相对路径) 列表。"""
-    picked: Dict[str, Path] = {}
+    picked: dict[str, Path] = {}
 
     for rel in REQUIRED_INCLUDE:
         p = PKG_ROOT / rel
@@ -607,9 +607,9 @@ def collect_files(include_dev: bool) -> List[Tuple[Path, str]]:
     return sorted(((p, rel) for rel, p in picked.items()), key=lambda x: x[1])
 
 
-def strip_pii_from_config(cfg: Dict[str, Any],
-                          roster_path: Optional[str] = None,
-                          generic_dist: bool = False) -> Dict[str, Any]:
+def strip_pii_from_config(cfg: dict[str, Any],
+                          roster_path: str | None = None,
+                          generic_dist: bool = False) -> dict[str, Any]:
     """分发包脱敏：移除内联真实人名库（保留字频表以维持闸门能力）。
 
     【为什么要改】
@@ -668,7 +668,7 @@ def strip_pii_from_config(cfg: Dict[str, Any],
              if isinstance(n, str) and n]
     names += [n for n in (cfg.get("extra_name_list") or [])
               if isinstance(n, str) and n]
-    freq: Dict[str, int] = {}
+    freq: dict[str, int] = {}
     for name in names:
         for ch in name[1:]:
             freq[ch] = freq.get(ch, 0) + 1
@@ -710,9 +710,9 @@ def strip_pii_from_config(cfg: Dict[str, Any],
     return cfg
 
 
-def _parse_requirements(path: Path) -> Dict[str, str]:
+def _parse_requirements(path: Path) -> dict[str, str]:
     """解析 requirements 文件为 {包名: 版本约束}（忽略注释与空行）。"""
-    deps: Dict[str, str] = {}
+    deps: dict[str, str] = {}
     if not path.exists():
         return deps
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -760,8 +760,8 @@ def _zip_write(zf: zipfile.ZipFile, arcname: str, data: bytes) -> None:
 
 
 def write_dist_readme(out_zip: zipfile.ZipFile, version: str,
-                      files: List[str], deps: Dict[str, str],
-                      opt_deps: Dict[str, str],
+                      files: list[str], deps: dict[str, str],
+                      opt_deps: dict[str, str],
                       pii_stripped: bool) -> None:
     """在包内写入安装与部署说明。"""
     pii_section = ""
@@ -880,8 +880,8 @@ pip install -r requirements-optional.txt
     _zip_write(out_zip, README_DIST, text.encode("utf-8"))
 
 
-def strip_pii_from_rule_file(data: Dict[str, Any],
-                             roster_rel: str) -> Tuple[Dict[str, Any], bool]:
+def strip_pii_from_rule_file(data: dict[str, Any],
+                             roster_rel: str) -> tuple[dict[str, Any], bool]:
     """对 `scripts/rules/*.json` 做与 config.json 同口径的 PII 剥离。
 
     【为何必需（Issue #96 根因链）】
@@ -926,7 +926,7 @@ def strip_pii_from_rule_file(data: Dict[str, Any],
 
 
 def build(outdir: Path, include_dev: bool, strip_pii: bool,
-          roster_path: Optional[str] = None,
+          roster_path: str | None = None,
           generic_dist: bool = False) -> Path:
     version = read_version()
     outdir.mkdir(parents=True, exist_ok=True)
@@ -936,7 +936,7 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
 
     # 配置脱敏（若启用）
     cfg_rel = "scripts/config.json"
-    cfg_override: Dict[str, Any] | None = None
+    cfg_override: dict[str, Any] | None = None
     # 客户人名改写规则：从**原始**配置的两份名单动态推导
     # （剥离后名单已空，无法再推导，故必须在剥离前取）
     src_cfg = json.loads((PKG_ROOT / cfg_rel).read_text(encoding="utf-8"))
@@ -944,7 +944,7 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
     if strip_pii:
         cfg_override = strip_pii_from_config(src_cfg, roster_path, generic_dist)
 
-    manifest: Dict[str, Any] = {
+    manifest: dict[str, Any] = {
         "package": "doc-redact",
         "version": version,
         "python_requires": ">=3.9",
