@@ -87,7 +87,7 @@ jobs:
 
       - name: 生成 SBOM（CycloneDX 1.5）
         run: |
-          VER=$(python -c "import re,pathlib;print(re.search(r'version:\s*\"?([^\"\n]+)', pathlib.Path('SKILL.md').read_text(encoding='utf-8')[:400]).group(1))")
+          VER=$(python scripts/tools/read_version.py)
           python scripts/gen_sbom.py \
             --package "dist/doc-redact-${VER}.zip" \
             --manifest "dist/doc-redact-${VER}.manifest.json" \
@@ -97,14 +97,14 @@ jobs:
       - name: 生成签名
         if: steps.gpg.outputs.available == 'true'
         run: |
-          VER=$(python -c "import re,pathlib;print(re.search(r'version:\s*\"?([^\"\n]+)', pathlib.Path('SKILL.md').read_text(encoding='utf-8')[:400]).group(1))")
+          VER=$(python scripts/tools/read_version.py)
           gpg --batch --yes --local-user "AI-Kit Release" \
             --output "dist/doc-redact-${VER}.zip.sig" \
             --detach-sign "dist/doc-redact-${VER}.zip"
 
       - name: 发布前自检（verify_release.py）
         run: |
-          VER=$(python -c "import re,pathlib;print(re.search(r'version:\s*\"?([^\"\n]+)', pathlib.Path('SKILL.md').read_text(encoding='utf-8')[:400]).group(1))")
+          VER=$(python scripts/tools/read_version.py)
           python scripts/verify_release.py \
             --package "dist/doc-redact-${VER}.zip" \
             --sha256 "dist/doc-redact-${VER}.zip.sha256" \

@@ -393,6 +393,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install --require-hashes -r requirements.lock.txt
+          # 【Issue #84 遗留修复】可选依赖此前未在 CI 安装——
+          #   #84 把 python-docx / openpyxl / python-pptx / pymupdf 等从必装
+          #   拆到 requirements-optional.txt 后，CI 仍只装必装 lock，
+          #   于是 tests/test_issue21_auto_gray.py 等依赖 `import docx` 的用例
+          #   在 CI 上直接 ModuleNotFoundError —— 单元测试与覆盖率两个作业长红。
+          #   CI 必须复现**内网完整装载环境**，否则"测试全绿"不代表内网可跑。
+          pip install --require-hashes -r requirements-optional.lock.txt
           pip install --require-hashes -r requirements-dev.lock.txt
 
       - name: 裸 except 增量门禁（新增未标注即失败）
@@ -432,6 +439,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install --require-hashes -r requirements.lock.txt
+          # 【Issue #84 遗留修复】可选依赖此前未在 CI 安装——
+          #   #84 把 python-docx / openpyxl / python-pptx / pymupdf 等从必装
+          #   拆到 requirements-optional.txt 后，CI 仍只装必装 lock，
+          #   于是 tests/test_issue21_auto_gray.py 等依赖 `import docx` 的用例
+          #   在 CI 上直接 ModuleNotFoundError —— 单元测试与覆盖率两个作业长红。
+          #   CI 必须复现**内网完整装载环境**，否则"测试全绿"不代表内网可跑。
+          pip install --require-hashes -r requirements-optional.lock.txt
           pip install --require-hashes -r requirements-dev.lock.txt
 
       - name: 覆盖率测量（pytest-cov）
@@ -510,6 +524,13 @@ jobs:
           #   lock 不同，则「回归全绿」这件事本身就不代表任何东西。
           #   哈希校验还能挡住「PyPI 上游制品被替换」这一类供应链攻击。
           pip install --require-hashes -r requirements.lock.txt
+          # 【Issue #84 遗留修复】可选依赖此前未在 CI 安装——
+          #   #84 把 python-docx / openpyxl / python-pptx / pymupdf 等从必装
+          #   拆到 requirements-optional.txt 后，CI 仍只装必装 lock，
+          #   于是 tests/test_issue21_auto_gray.py 等依赖 `import docx` 的用例
+          #   在 CI 上直接 ModuleNotFoundError —— 单元测试与覆盖率两个作业长红。
+          #   CI 必须复现**内网完整装载环境**，否则"测试全绿"不代表内网可跑。
+          pip install --require-hashes -r requirements-optional.lock.txt
           pip install --require-hashes -r requirements-dev.lock.txt
 
       - name: 单元与回归测试
@@ -540,6 +561,13 @@ jobs:
           #   lock 不同，则「回归全绿」这件事本身就不代表任何东西。
           #   哈希校验还能挡住「PyPI 上游制品被替换」这一类供应链攻击。
           pip install --require-hashes -r requirements.lock.txt
+          # 【Issue #84 遗留修复】可选依赖此前未在 CI 安装——
+          #   #84 把 python-docx / openpyxl / python-pptx / pymupdf 等从必装
+          #   拆到 requirements-optional.txt 后，CI 仍只装必装 lock，
+          #   于是 tests/test_issue21_auto_gray.py 等依赖 `import docx` 的用例
+          #   在 CI 上直接 ModuleNotFoundError —— 单元测试与覆盖率两个作业长红。
+          #   CI 必须复现**内网完整装载环境**，否则"测试全绿"不代表内网可跑。
+          pip install --require-hashes -r requirements-optional.lock.txt
           pip install --require-hashes -r requirements-dev.lock.txt
 
       - name: 八项指标门禁（唯一阈值源 scripts/bench_metrics.py）
@@ -593,6 +621,13 @@ jobs:
           #   lock 不同，则「回归全绿」这件事本身就不代表任何东西。
           #   哈希校验还能挡住「PyPI 上游制品被替换」这一类供应链攻击。
           pip install --require-hashes -r requirements.lock.txt
+          # 【Issue #84 遗留修复】可选依赖此前未在 CI 安装——
+          #   #84 把 python-docx / openpyxl / python-pptx / pymupdf 等从必装
+          #   拆到 requirements-optional.txt 后，CI 仍只装必装 lock，
+          #   于是 tests/test_issue21_auto_gray.py 等依赖 `import docx` 的用例
+          #   在 CI 上直接 ModuleNotFoundError —— 单元测试与覆盖率两个作业长红。
+          #   CI 必须复现**内网完整装载环境**，否则"测试全绿"不代表内网可跑。
+          pip install --require-hashes -r requirements-optional.lock.txt
           pip install --require-hashes -r requirements-dev.lock.txt
 
       - name: 构建分发包
@@ -611,7 +646,24 @@ jobs:
           cd /tmp/agent-skills/doc-redact
           # 从任意 CWD 运行，验证脚本不依赖当前工作目录
           cd /
+          # 【退出码语义】doctor.py 的退出码按 SKILL.md 契约：
+          #   0=全部成功无降级 / 1=有失败项（阻断）/ 2=无失败但有告警（能力降级，
+          #   须人工复核）/ 3=自检无法执行。
+          #   CI 此前直接跑 doctor.py，把 **2 也当成失败**——但 2 按契约并非
+          #   「装不上」，而是「装上了但部分能力降级」（如 CI 环境缺 OCR 二进制、
+          #   临时区非加密卷）。这类提示由下方 JSON 存档供人工复核，
+          #   不应让整个流水线长红。真正该红的只有 1（装不上）与 3（自检跑不了）。
+          set +e
           python3 /tmp/agent-skills/doc-redact/scripts/doctor.py
+          code=$?
+          set -e
+          if [ "$code" = "1" ] || [ "$code" = "3" ]; then
+            echo "[FAIL] doctor.py 退出码 $code —— 存在阻断项或自检无法执行"
+            exit "$code"
+          fi
+          if [ "$code" = "2" ]; then
+            echo "[WARN] doctor.py 退出码 2 —— 存在能力降级告警（非阻断），详见 JSON 存档"
+          fi
 
       - name: 自检 JSON 存档
         if: always()

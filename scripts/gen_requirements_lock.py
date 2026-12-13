@@ -43,6 +43,7 @@ from typing import Dict, List, Optional, Tuple
 
 try:
     from packaging.requirements import Requirement
+    from packaging.specifiers import SpecifierSet
     from packaging.version import Version, InvalidVersion
     _HAVE_PACKAGING = True
 except Exception:  # noqa: BLE001 — 无 packaging 时退化为内置解析
@@ -57,6 +58,12 @@ PYPI_JSON_VER = "https://pypi.org/pypi/{name}/{version}/json"
 
 #: 需要一并锁定的「构建/运行工具链」隐式依赖（pip-compile 会带上）
 _EXTRA_DIRECT = ("pip", "setuptools", "wheel")
+
+#: lock 的**目标 Python 版本**——选版本时据此过滤 requires_python。
+#: 取 3.11 而非"当前解释器版本"：CI 跑 3.11、SKILL.md 声明 requires_python>=3.9，
+#: 若按生成本机的 3.13 选版本，会选出只支持 3.12+ 的包（如 numpy 2.5.5），
+#: CI 与内网 3.11 环境直接装不上——lock 承诺的"可复现"就落空了。
+TARGET_PYTHON = "3.11"
 
 
 # ---------------------------------------------------------------------------
@@ -179,13 +186,63 @@ def _http_json(url: str, timeout: int = 120, retries: int = 3) -> Optional[dict]
     return None
 
 
-def resolve_version(name: str, spec: str, verbose: bool = False) -> Optional[str]:
-    """解析满足约束的最新正式版本。"""
+def _requires_python_of(data: dict, ver: str) -> str:
+    """取某版本全部制品声明的 requires_python（取并集约束中最严的一条）。
+
+    PyPI 的 releases[ver] 是制品列表，每个制品带 requires_python；
+    同版本不同 wheel 的声明可能不同，取「最严」的那条做筛选。
+    """
+    files = (data.get("releases") or {}).get(ver) or []
+    specs = [f.get("requires_python") for f in files if f.get("requires_python")]
+    if not specs:
+        return ""
+    # 逐条尝试构造 SpecifierSet，取能被构造且限制最多的一条
+    best = ""
+    best_set = None
+    for spec in set(specs):
+        try:
+            ss = SpecifierSet(spec)
+        except Exception:  # noqa: BLE001, S112 — 约束解析不了就跳过该候选（不阻断生成）
+            continue
+        if best_set is None or len(ss) > len(best_set):
+            best_set, best = ss, spec
+    return best
+
+
+def _compatible_with(specifier: str, python_version: str) -> bool:
+    """判断某 requires_python 约束是否允许目标 Python 版本。
+
+    空约束 = 允许所有版本。
+    """
+    if not specifier:
+        return True
+    try:
+        return SpecifierSet(specifier).contains(python_version)
+    except Exception:  # noqa: BLE001
+        # 约束本身解析不了（罕见）时保守放行——不因为解析失败阻断生成
+        return True
+
+
+def resolve_version(name: str, spec: str, verbose: bool = False,
+                    python_version: str = TARGET_PYTHON) -> Optional[str]:
+    """解析满足约束、且**兼容目标 Python 版本**的最新正式版本。
+
+    【为什么要加 python_version 过滤】
+    PyPI 上同一约束下的「最新版本」可能要求更高的 Python：
+    numpy 的 `>=1.24,<3` 在 2026-12 的最新版是 2.5.5，而它声明
+    `requires_python >= 3.12`——CI 跑 3.11 时 `pip install --require-hashes`
+    直接装不上，Lock 作业也会报「仓库 pin 与重新编译结果不一致」
+    （仓库 2.5.5 vs 3.11 上可解析的 2.4.6）。
+    原实现只看版本约束不看 Python 兼容性，等于把「本机装得上」误当成
+    「所有目标环境都装得上」。此处按目标 Python 过滤，
+    保证 lock 对**实际要跑的环境**可安装。
+    """
     data = _http_json(PYPI_JSON.format(name=name))
     if not data:
         return None
     releases = data.get("releases") or {}
     best = None
+    best_key = None
     for ver in releases:
         if _is_prerelease(ver):
             continue
@@ -194,12 +251,14 @@ def resolve_version(name: str, spec: str, verbose: bool = False) -> Optional[str
         k = _vkey(ver)
         if k is None:
             continue
-        if best is None or k > _vkey(best):
-            best = ver
+        if not _compatible_with(_requires_python_of(data, ver), python_version):
+            continue
+        if best_key is None or k > best_key:
+            best, best_key = ver, k
     if best is None:
         return None
     if verbose:
-        print(f"  [resolve] {name}{spec or ''} -> {best}")
+        print(f"  [resolve] {name}{spec or ''} -> {best} (py{python_version})")
     return best
 
 
@@ -245,6 +304,27 @@ def transitive_deps(name: str, version: str) -> List[Tuple[str, str, str]]:
 # ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
+
+def _requires_python_of_version(name: str, version: str) -> str:
+    """取指定版本的 requires_python 约束（取该版本全部制品中最严的一条）。"""
+    data = _http_json(PYPI_JSON_VER.format(name=name, version=version))
+    if not data:
+        return ""
+    files = data.get("urls") or []
+    specs = [f.get("requires_python") for f in files if f.get("requires_python")]
+    if not specs:
+        return ""
+    best = ""
+    best_set = None
+    for spec in set(specs):
+        try:
+            ss = SpecifierSet(spec)
+        except Exception:  # noqa: BLE001, S112 — 约束解析不了就跳过该候选
+            continue
+        if best_set is None or len(ss) > len(best_set):
+            best_set, best = ss, spec
+    return best
+
 
 def resolve_with_pip(sources, verbose: bool = False) -> Optional[Dict[str, str]]:
     """用 pip 自身的解析器解析依赖闭包 → {canonical_name: version}。
@@ -303,10 +383,38 @@ def resolve_with_pip(sources, verbose: bool = False) -> Optional[Dict[str, str]]
         if not name or not version:
             continue
         pins[name.lower().replace("_", "-")] = version
+
+    # pip 按**当前解释器**解析，会选出只支持更高 Python 版本的包
+    # （例：numpy 2.5.5 声明 requires_python>=3.12，而 CI 跑 3.11）。
+    # 这里逐个复核：不兼容目标 Python 的，改用内置解析器按目标版本重选。
+    adjusted: dict[str, str] = {}
+    for key, version in pins.items():
+        spec = ""
+        for dname, dspec, _m in parse_requirements(sources):
+            if dname.lower().replace("_", "-") == key:
+                spec = dspec
+                break
+        rp = _requires_python_of_version(key, version)
+        if _compatible_with(rp, TARGET_PYTHON):
+            adjusted[key] = version
+            continue
+        alt = resolve_version(key, spec, verbose=verbose,
+                              python_version=TARGET_PYTHON)
+        if alt:
+            if verbose:
+                print(f"  [py-compat] {key}: {version} 不兼容 py"
+                      f"{TARGET_PYTHON}（{rp}）→ 改用 {alt}")
+            adjusted[key] = alt
+        else:
+            if verbose:
+                print(f"  [py-compat] {key}: {version} 不兼容 py"
+                      f"{TARGET_PYTHON} 且无替代版本，保留原版本")
+            adjusted[key] = version
+
     if verbose:
-        for k in sorted(pins):
-            print(f"  [pip] {k}=={pins[k]}")
-    return pins or None
+        for k in sorted(adjusted):
+            print(f"  [pip] {k}=={adjusted[k]}")
+    return adjusted or None
 
 
 def build_lock(sources, verbose: bool = False,
