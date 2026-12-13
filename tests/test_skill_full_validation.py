@@ -957,8 +957,17 @@ def test_sec_06_default_no_network(tmpd):
     finally:
         socket.socket.connect = orig
     # 无外部网络目标（127.0.0.1/本地为允许项，但不应有任何对外连接）
+    #
+    # 【补充】unix domain socket（AF_UNIX，addr 为字符串路径，如某些沙箱/代理
+    # 的本地 IPC socket）不属于"对外网络连接"，不应判红——否则在带本地 IPC
+    # 的运行环境下本用例恒失败。判据：只有 AF_INET/AF_INET6 目标才是网络连接。
     for addr in calls:
-        host = addr[0] if isinstance(addr, tuple) else str(addr)
+        if not isinstance(addr, tuple):
+            # AF_UNIX：本地 IPC，不计入对外连接
+            assert str(addr).startswith("/"), \
+                f"默认配置下发生了可疑连接：{addr}"
+            continue
+        host = addr[0]
         assert str(host) in ("127.0.0.1", "::1", "localhost"), \
             f"默认配置下发生了对外连接：{addr}"
 
