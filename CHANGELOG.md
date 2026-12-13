@@ -1,12 +1,154 @@
 # Changelog
 
-## [Unreleased] - 2026-12-12（v1.6.0：批次十四 #85–#94 架构与安全审计整改）
+## [1.6.0] - 2026-12-13（v1.6.0 内网分发版：批次十三 #83/#84 + 批次十四 #85–#94 架构与安全审计整改）
+### 批次十三 #83 文档级偏移漂移修复 + #84 装载验证改进项
 
-> **main 领先 Release 说明**：本节变更已合并入 main，尚未发布为 Release。
-> v1.5.0（2026-11-08）为当前最新 Release。
-> 内网 Agent 按 semver 判"是否最新"时，以本节版本号为准。
+
+> 批次十三与批次十四同属 v1.6.0，同批发布。
+
+#### ① 缺陷修复（#83）
+
+- **#83 混合结构 docx 中身份证号仅遮前 3 位，15 位明文残留**（P0，违反 G2 证件号零残留）：
+  - 根因一：`_extract_full_text()` 为段落分隔符 `"\n"` 也占用了一个 `ranges` 槽位，
+    导致 `ranges` 与 `nodes` **错位一位**，跨段 span 被写入错误段落——
+    实测"张三"的 span 写进身份证所在段落，把 `110101199001011234` 打断成
+    `XXX` + 15 位明文，后续正则兜底再无完整串可命中。
+    修复：分隔符只计入 `full_text` 的 offset，不再占 `ranges` 槽位；
+    并加 `len(nodes) == len(ranges)` 不变式断言。
+  - 根因二：LLM/检测器返回的 `start/end` 属**预筛文本坐标系**，
+    而回写用**全文坐标系**，两者不同源直接混用会漂移。
+    修复：新增 `_build_llm_offset_map()` 建立逐字符映射，
+    并校验偏移处文本确为该实体，否则回退文本搜索。
+  - 根因三：`_apply_spans_to_nodes()` 对**跨 run 实体整体跳过**（"跨节点即跳过"），
+    Word 把身份证拆进多个 `w:t` 时彻底漏脱。
+    修复：跨节点 span 改为"替换串写入首节点、其余节点删除被覆盖字符"。
+  - 附带修正：纯规则模式下实体替身被计入"LLM实体"（统计与实际能力相反），
+    现按 `source` 归类为"LLM实体"/"规则实体"；
+    offset 精确回写层**只承载 LLM 实体**，
+    role_word/regex 层粗粒度实体交由段落级 regex 兜底
+    （避免"汇报进展"类业务短语被当人名先写入，破坏 #52 称谓口径）。
+
+#### ② 装载验证改进项（#84）
+
+- **改进 1（P1）银行卡能力与文档宣称不符**：采用方案 (b)——
+  在 SKILL.md / README.md / references 明确"标准版不脱敏银行账号"，
+  并移除 `REDACTION_LABELS["BANK_CARD"]` 死条目（该标签永不命中，统计口径失真）。
+- **改进 2（P2）分发包 zip 中文条目未置 UTF-8 标志位**：包内条目名改为 ASCII 路径
+  `install-notes/README.md`（正文首行保留中文标题），
+  写入统一经 `_zip_write()` 显式置 UTF-8 标志位 0x800 并校验条目名为 ASCII。
+  修复 macOS 自带 unzip 报 `write error (disk full?)` / `fchmod: Bad file descriptor`、
+  留下乱码名残缺文件的问题（同类见 Issue #67）。
+- **改进 3（P2）doctor.py 对 `--strip-pii` 产物固定误报**：
+  关键项判定由"值非空"改为"键存在"；`*_file` 型配置额外校验文件可达且非空；
+  内联名单为空但已外置时输出 INFO 而非 WARN。
+- **改进 4（P2）semver 与 main 不同步**：SKILL.md `version` 递增至 `1.6.0`，
+  并在 frontmatter 固化 semver 递增口径（整改批次合并即递增，不等 Release）。
+- **改进 5（P3）可选依赖未分组**：拆分 `requirements-optional.txt`，
+  `requirements.txt` 只保留必装项；doctor 输出"缺失影响 + 是否阻断投产"。
+
+### ① 清单密级分级（#85）
+
+
+- 清单输出从「全量原文」改为**三档密级**（`summary` / `masked` / `full`），
+  默认 `masked`：实体原文遮罩 + `sha256[:8]` 指纹，上下文整体指纹化为
+  `[masked#xxxxxxxx]`；落盘权限收口到 `0600`。
+- 三档的差异此前完全不存在——运维在「要不要把清单发给业务方」这个问题上
+  没有任何可选口径，只能二选一：发全文（泄露）或不发（没法排查）。
+- **收尾补录（CLI 闭环）**：`--manifest-level` 此前只存在于函数形参、CLI 未暴露，
+  验收标准「`--manifest-level full` 需显式指定」无法达成。现 `redact_all.py` 支持
+  `--manifest-level summary|masked|full`（两种写法），非法值退出码 1 且不产清单，
+  `full` 档打印密级醒目提示；`to_markdown()` 增 level 参数，
+  **Markdown 与 JSON 两出口同档同源**（此前 Markdown 恒遮罩、full 档下与 JSON
+  口径割裂）；summary 档 Markdown 不再输出实体明细章节。
+  新增 `tests/test_issue85_manifest_cli_level.py`（15 例）。
+
+### ② fail-open 治理（#86）
+
+
+- 部件级异常不再静默放行：降级写入 `manifest.degradations`，退出码非 0；
+  会话级状态隔离到 `run_context`；产物级残留复检（`residual_gate`）
+  不通过时以退出码 3 隔离产物，避免「带着残留的产物被当成正常产出交付」。
+
+### ③ LLM 出网守卫加固（#87）
+
+
+- `allow_redirects=False`、`Session(trust_env=False)`（不读环境代理）、
+  DNS 解析后复核全部解析 IP 必须落在内网网段、`strict_dns` 失败即关闭
+  （fail-closed，不再「解析失败就放行」）；manifest 增出口审计字段。
+
+### ④ 公开仓库敏感物治理（#88）
+
+
+- `config.json` 的 `bank_names` 内联名单外置（`bank_names_file`），
+  `org_name_rules.bank_entities` 移除对应条目；全库 40 个受控文件的中性化。
+- **结构性发现**：`scripts/common_rules.py` 原将**整段银行规则**包在
+  `if bank_names:` 条件块内——清空内联名单会使 11c 通用兜底、11b 分支行、
+  D-12 前缀豁免、D9 前导词剥离、11d 地名**整块失效**
+  （实测 `'宁夏银行' -> '宁夏银行'`，清空前为 `'XX银行'`）。
+  修复：把通用规则拆出无条件执行，仅「配置化专名 pattern」与
+  「分行支名前缀表」受 `bank_names` 驱动。
+- 新增 `scripts/scan_repo_pii.py` 作为 CI 常驻防线（词表由 CI Secret 外部
+  注入、不入库；内置词表以片段拼接运行时构造，扫描器源码不含字面量；
+  命中只报长度不报原文，避免 CI 日志二次泄露），CI 新增 `pii-scan` job。
+- 新建 `SECURITY.md`：敏感物七类判定口径、GitHub Private Reporting 渠道、
+  响应时限分级、历史泄露协调口径。
+
+### ⑤ 临时区与产物生命周期（#90）
+
+
+- 新增 `scripts/secure_tmp.py`：`mkdtemp_secure()`（0700 + 属主 PID 标记 +
+  进程级注册表）、`install_process_guards()`（atexit + SIGTERM/SIGINT）、
+  `cleanup_stale_temp_dirs()`（**属主已死 → 立即清理 / 属主存活 → 跳过 /
+  无标记且超 TTL(24h) → 清理**）、`secure_file()` / `secure_dir()` /
+  `restrict_umask()`、`shred_file()`、`temp_area_report()`。
+- 8 处 `mkdtemp` 全部改造；7 个 CLI 入口统一装 `umask 077` + 进程兜底 +
+  启动清扫；产出件与清单 chmod `0600`；新增默认关闭的 `--shred-input`。
+- doctor 新增「G. 临时区与生命周期」组（可写性 / 权限 / 加密卷 / 历史残留），
+  加密卷判定为 best-effort：macOS 查 `diskutil info` 的 FileVault 字段，
+  **无法判定时给手工确认提示，绝不误报为已加密**。
+
+### ⑥ 供应链可信度（#91）
+
+
+- **依赖锁定**：新增**三档 lock**——`requirements.lock.txt`（必装 9 包）、
+  `requirements-optional.lock.txt`（可选 23 包）、`requirements-dev.lock.txt`
+  （开发 5 包），均含全平台 sha256 摘要，格式与 `pip-compile --generate-hashes`
+  兼容，可直接 `pip install --require-hashes -r <lock>`。
+  此前 `requirements.txt` 里「精确锁定版本见 requirements.lock.txt」
+  是**空头支票**——文件根本不存在。
+  分三档而非合一份的原因：三份声明的**安装语义**不同（必装=缺失即崩 /
+  可选=缺失只降级 / 开发=内网不需要），合成一份会迫使内网把 pytest 等
+  开发依赖装进生产环境；三档中共享的包版本由 CI 强制一致。
+- **顺带修复**：`requirements-optional.txt` 的 `xlwt>=1.5,<2` 在 PyPI 上
+  **无任何满足版本**（最高 1.3.0），导致 `pip-compile` 直接失败、
+  可选依赖分组无法整组安装。现收敛为 `xlwt>=1.3,<2`。
+- 新增 `scripts/gen_requirements_lock.py`（自研 lock 生成器：pip 解析闭包 +
+  per-version JSON 取全平台哈希 + 缓存复用）、`scripts/gen_sbom.py`
+  （CycloneDX 1.5 SBOM）、`scripts/verify_release.py`（装载前校验器：
+  验签 → sha256 → 包内逐文件哈希 → lock 一致性 → SBOM → 构建环境）。
+- `build_package.py` 的 manifest 增记 `requirements_lock_sha256` /
+  `requirements_lock_pins` / `requirements_dev_lock_sha256` / `build_env`；
+  manifest **同时随包分发**（收包方只有 zip 也能核对包内文件与 lock）。
+- doctor 新增「H. 供应链」组（**必装项版本与 lock 不一致 → FAIL 禁止投产**，
+  可选项不一致 → WARN）；CI 新增 `lock` job（三重校验：结构完整 + 哈希齐备 /
+  `--require-hashes` 可装 / pip-compile 重新编译后直接依赖 pin 一致），
+  且 CI **自身也按 lock 安装**（否则「回归全绿」不代表可复现）；
+  新增 `.github/workflows/release.yml`（产出 `.sig` + SBOM 并附到 Release）。
+- **验收硬指标达成**：篡改包上 `verify_release.py` 返回**退出码 1**。
+
+### ⑦ 批次十四剩余项补录（#92 / #93 / #94）
+
+
+原「待补」段已闭环，三项均已实施并回评关闭：
+
+- **#92 规则追溯与配置分域** → 见本文 ⑧ 节；
+- **#93 工程门禁与静态检查** → 见本文 ⑨ 节；
+- **#94 资源保护与文档口径** → 见本文 ⑩ 节。
+
+**发布状态**：本版 `version: 1.6.0` / `Version: V1.6.0`，随 tag `v1.6.0` 发布。
 
 ### ⑧ 规则追溯与配置分域（#92）
+
 
 - **清单新增追溯三元组**：`ruleset_version` / `config_sha256` / `git_commit`
   （另含 `schema_version`）——拿到一份三个月前的报告，能明确回答"当时用的是
@@ -24,6 +166,7 @@
 - 新增 `tests/test_issue92_traceability.py`（22 例）。
 
 ### ⑨ 工程门禁与静态检查（#93）
+
 
 - **CI 从「只会语法编译」升级为四道新门禁**：新增 `static`（ruff / mypy /
   裸 `except` 增量门禁）、`coverage`（核心模块覆盖率门槛）、`impact`（规则变更
@@ -53,6 +196,7 @@
 
 ### ⑩ 资源保护与文档口径（#94）
 
+
 - **zip bomb 防护（解压前体检）**：新增 `scripts/zip_guard.py`，`redact_word` /
   `redact_excel` / `redact_ppt`（含嵌入对象递归解压）不再直接 `extractall`，
   改为解压前体检——**条目数**（默认 50,000）、**单条目体积**（512MB）、
@@ -74,141 +218,6 @@
   - `requirements.txt` 引用的 `requirements.lock.txt` 已由 #91 补齐，
     本次复核确认引用成立。
 - 新增 `tests/test_issue94_resource_guard.py`（22 例）。
-
-### ① 清单密级分级（#85）
-
-- 清单输出从「全量原文」改为**三档密级**（`summary` / `masked` / `full`），
-  默认 `masked`：实体原文遮罩 + `sha256[:8]` 指纹，上下文整体指纹化为
-  `[masked#xxxxxxxx]`；落盘权限收口到 `0600`。
-- 三档的差异此前完全不存在——运维在「要不要把清单发给业务方」这个问题上
-  没有任何可选口径，只能二选一：发全文（泄露）或不发（没法排查）。
-- **收尾补录（CLI 闭环）**：`--manifest-level` 此前只存在于函数形参、CLI 未暴露，
-  验收标准「`--manifest-level full` 需显式指定」无法达成。现 `redact_all.py` 支持
-  `--manifest-level summary|masked|full`（两种写法），非法值退出码 1 且不产清单，
-  `full` 档打印密级醒目提示；`to_markdown()` 增 level 参数，
-  **Markdown 与 JSON 两出口同档同源**（此前 Markdown 恒遮罩、full 档下与 JSON
-  口径割裂）；summary 档 Markdown 不再输出实体明细章节。
-  新增 `tests/test_issue85_manifest_cli_level.py`（15 例）。
-
-### ② fail-open 治理（#86）
-
-- 部件级异常不再静默放行：降级写入 `manifest.degradations`，退出码非 0；
-  会话级状态隔离到 `run_context`；产物级残留复检（`residual_gate`）
-  不通过时以退出码 3 隔离产物，避免「带着残留的产物被当成正常产出交付」。
-
-### ③ LLM 出网守卫加固（#87）
-
-- `allow_redirects=False`、`Session(trust_env=False)`（不读环境代理）、
-  DNS 解析后复核全部解析 IP 必须落在内网网段、`strict_dns` 失败即关闭
-  （fail-closed，不再「解析失败就放行」）；manifest 增出口审计字段。
-
-### ④ 公开仓库敏感物治理（#88）
-
-- `config.json` 的 `bank_names` 内联名单外置（`bank_names_file`），
-  `org_name_rules.bank_entities` 移除对应条目；全库 40 个受控文件的中性化。
-- **结构性发现**：`scripts/common_rules.py` 原将**整段银行规则**包在
-  `if bank_names:` 条件块内——清空内联名单会使 11c 通用兜底、11b 分支行、
-  D-12 前缀豁免、D9 前导词剥离、11d 地名**整块失效**
-  （实测 `'宁夏银行' -> '宁夏银行'`，清空前为 `'XX银行'`）。
-  修复：把通用规则拆出无条件执行，仅「配置化专名 pattern」与
-  「分行支名前缀表」受 `bank_names` 驱动。
-- 新增 `scripts/scan_repo_pii.py` 作为 CI 常驻防线（词表由 CI Secret 外部
-  注入、不入库；内置词表以片段拼接运行时构造，扫描器源码不含字面量；
-  命中只报长度不报原文，避免 CI 日志二次泄露），CI 新增 `pii-scan` job。
-- 新建 `SECURITY.md`：敏感物七类判定口径、GitHub Private Reporting 渠道、
-  响应时限分级、历史泄露协调口径。
-
-### ⑤ 临时区与产物生命周期（#90）
-
-- 新增 `scripts/secure_tmp.py`：`mkdtemp_secure()`（0700 + 属主 PID 标记 +
-  进程级注册表）、`install_process_guards()`（atexit + SIGTERM/SIGINT）、
-  `cleanup_stale_temp_dirs()`（**属主已死 → 立即清理 / 属主存活 → 跳过 /
-  无标记且超 TTL(24h) → 清理**）、`secure_file()` / `secure_dir()` /
-  `restrict_umask()`、`shred_file()`、`temp_area_report()`。
-- 8 处 `mkdtemp` 全部改造；7 个 CLI 入口统一装 `umask 077` + 进程兜底 +
-  启动清扫；产出件与清单 chmod `0600`；新增默认关闭的 `--shred-input`。
-- doctor 新增「G. 临时区与生命周期」组（可写性 / 权限 / 加密卷 / 历史残留），
-  加密卷判定为 best-effort：macOS 查 `diskutil info` 的 FileVault 字段，
-  **无法判定时给手工确认提示，绝不误报为已加密**。
-
-### ⑥ 供应链可信度（#91）
-
-- **依赖锁定**：新增**三档 lock**——`requirements.lock.txt`（必装 9 包）、
-  `requirements-optional.lock.txt`（可选 23 包）、`requirements-dev.lock.txt`
-  （开发 5 包），均含全平台 sha256 摘要，格式与 `pip-compile --generate-hashes`
-  兼容，可直接 `pip install --require-hashes -r <lock>`。
-  此前 `requirements.txt` 里「精确锁定版本见 requirements.lock.txt」
-  是**空头支票**——文件根本不存在。
-  分三档而非合一份的原因：三份声明的**安装语义**不同（必装=缺失即崩 /
-  可选=缺失只降级 / 开发=内网不需要），合成一份会迫使内网把 pytest 等
-  开发依赖装进生产环境；三档中共享的包版本由 CI 强制一致。
-- **顺带修复**：`requirements-optional.txt` 的 `xlwt>=1.5,<2` 在 PyPI 上
-  **无任何满足版本**（最高 1.3.0），导致 `pip-compile` 直接失败、
-  可选依赖分组无法整组安装。现收敛为 `xlwt>=1.3,<2`。
-- 新增 `scripts/gen_requirements_lock.py`（自研 lock 生成器：pip 解析闭包 +
-  per-version JSON 取全平台哈希 + 缓存复用）、`scripts/gen_sbom.py`
-  （CycloneDX 1.5 SBOM）、`scripts/verify_release.py`（装载前校验器：
-  验签 → sha256 → 包内逐文件哈希 → lock 一致性 → SBOM → 构建环境）。
-- `build_package.py` 的 manifest 增记 `requirements_lock_sha256` /
-  `requirements_lock_pins` / `requirements_dev_lock_sha256` / `build_env`；
-  manifest **同时随包分发**（收包方只有 zip 也能核对包内文件与 lock）。
-- doctor 新增「H. 供应链」组（**必装项版本与 lock 不一致 → FAIL 禁止投产**，
-  可选项不一致 → WARN）；CI 新增 `lock` job（三重校验：结构完整 + 哈希齐备 /
-  `--require-hashes` 可装 / pip-compile 重新编译后直接依赖 pin 一致），
-  且 CI **自身也按 lock 安装**（否则「回归全绿」不代表可复现）；
-  新增 `.github/workflows/release.yml`（产出 `.sig` + SBOM 并附到 Release）。
-- **验收硬指标达成**：篡改包上 `verify_release.py` 返回**退出码 1**。
-
-### ⑦ 待补批次十四剩余项
-
-#92（manifest 版本/摘要自证）、#93（静态检查与覆盖率门槛）、
-#94（zip bomb 与体积上限）尚未完成，完成后另行补录。
-
-## [Unreleased] - 2026-12-12（v1.6.0：批次十三 #83 文档级偏移漂移修复 + #84 装载验证改进项）
-
-> **main 领先 Release 说明**：本节变更已合并入 main（`version: 1.6.0`），
-> 尚未发布为 Release。v1.5.0（2026-11-08）为当前最新 Release。
-> 内网 Agent 按 semver 判"是否最新"时，以本节版本号为准。
-
-### ① 缺陷修复（#83）
-
-- **#83 混合结构 docx 中身份证号仅遮前 3 位，15 位明文残留**（P0，违反 G2 证件号零残留）：
-  - 根因一：`_extract_full_text()` 为段落分隔符 `"\n"` 也占用了一个 `ranges` 槽位，
-    导致 `ranges` 与 `nodes` **错位一位**，跨段 span 被写入错误段落——
-    实测"张三"的 span 写进身份证所在段落，把 `110101199001011234` 打断成
-    `XXX` + 15 位明文，后续正则兜底再无完整串可命中。
-    修复：分隔符只计入 `full_text` 的 offset，不再占 `ranges` 槽位；
-    并加 `len(nodes) == len(ranges)` 不变式断言。
-  - 根因二：LLM/检测器返回的 `start/end` 属**预筛文本坐标系**，
-    而回写用**全文坐标系**，两者不同源直接混用会漂移。
-    修复：新增 `_build_llm_offset_map()` 建立逐字符映射，
-    并校验偏移处文本确为该实体，否则回退文本搜索。
-  - 根因三：`_apply_spans_to_nodes()` 对**跨 run 实体整体跳过**（"跨节点即跳过"），
-    Word 把身份证拆进多个 `w:t` 时彻底漏脱。
-    修复：跨节点 span 改为"替换串写入首节点、其余节点删除被覆盖字符"。
-  - 附带修正：纯规则模式下实体替身被计入"LLM实体"（统计与实际能力相反），
-    现按 `source` 归类为"LLM实体"/"规则实体"；
-    offset 精确回写层**只承载 LLM 实体**，
-    role_word/regex 层粗粒度实体交由段落级 regex 兜底
-    （避免"汇报进展"类业务短语被当人名先写入，破坏 #52 称谓口径）。
-
-### ② 装载验证改进项（#84）
-
-- **改进 1（P1）银行卡能力与文档宣称不符**：采用方案 (b)——
-  在 SKILL.md / README.md / references 明确"标准版不脱敏银行账号"，
-  并移除 `REDACTION_LABELS["BANK_CARD"]` 死条目（该标签永不命中，统计口径失真）。
-- **改进 2（P2）分发包 zip 中文条目未置 UTF-8 标志位**：包内条目名改为 ASCII 路径
-  `install-notes/README.md`（正文首行保留中文标题），
-  写入统一经 `_zip_write()` 显式置 UTF-8 标志位 0x800 并校验条目名为 ASCII。
-  修复 macOS 自带 unzip 报 `write error (disk full?)` / `fchmod: Bad file descriptor`、
-  留下乱码名残缺文件的问题（同类见 Issue #67）。
-- **改进 3（P2）doctor.py 对 `--strip-pii` 产物固定误报**：
-  关键项判定由"值非空"改为"键存在"；`*_file` 型配置额外校验文件可达且非空；
-  内联名单为空但已外置时输出 INFO 而非 WARN。
-- **改进 4（P2）semver 与 main 不同步**：SKILL.md `version` 递增至 `1.6.0`，
-  并在 frontmatter 固化 semver 递增口径（整改批次合并即递增，不等 Release）。
-- **改进 5（P3）可选依赖未分组**：拆分 `requirements-optional.txt`，
-  `requirements.txt` 只保留必装项；doctor 输出"缺失影响 + 是否阻断投产"。
 
 ## [1.5.0] - 2026-11-08（v1.5.0 内网分发版：PII 治理 + 依赖闭包 + 外置名单贯通）
 
