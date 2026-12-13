@@ -1,12 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [1.6.1] - 2026-12-13（v1.6.1 补丁版：修复 v1.6.0 发布流水线与 CI 长红）
 
-> **main 领先 Release 说明**：本节变更已合并入 main，**尚未发布为 Release**。
-> 当前最新 Release 为 v1.6.0（tag `v1.6.0`）；main 相对 v1.6.0 的领先内容为
-> v1.6.0 发布后追加的流水线/工具链修复（Release 版本号提取、CI 可选依赖
-> 漏装、lock 生成器 Python 兼容性校验、doctor.py --json 输出纯净性）。
-> 下一版（v1.6.1）发布时并入本节。
+> **main 领先 Release 说明**：本节变更已合并入 main，随 tag `v1.6.1` 发布。
+> 上一版 v1.6.0 的 Release 流水线虽已产出产物，但其**发布包内含下述
+> doctor.py stdout 污染缺陷**（内网 Agent 以 `--json` 编排时无法解析），
+> 故按 patch 位递增出补丁版修正。
 
 ### 修复
 
