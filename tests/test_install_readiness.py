@@ -120,10 +120,16 @@ def test_doctor_json_stdout_is_pure_json_even_with_noisy_dependency(tmp_path):
 
     本用例用一个「导入时打印噪声」的假模块复现该场景，
     断言 stdout 仍可被 json.loads 解析、噪声被挪到 stderr。
+
+    【为什么假模块叫 pymupdf 而不是 fitz】
+    doctor 体检时优先导入官方模块名 `pymupdf`、回退旧别名 `fitz`，
+    且 `import fitz` 已被弃用警告污染。假模块必须命名 `pymupdf`：
+      · PYTHONPATH 优先于 site-packages，真装了 pymupdf 也会被假模块遮蔽；
+      · 否则 CI 上根本走不到假 fitz 分支，用例就测不到要测的东西。
     """
     fake = tmp_path / "noisy_dep"
     fake.mkdir()
-    (fake / "fitz.py").write_text(
+    (fake / "pymupdf.py").write_text(
         "print(\"warning: The `fitz` API is deprecated and will be removed \"\n"
         "      \"in future. Use `import pymupdf` instead.\")\n"
         "__version__ = '0.0.0'\n",

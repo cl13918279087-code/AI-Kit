@@ -14,9 +14,9 @@
 | description | 文档脱敏技能包：对 Word/PPT/Excel/PDF/图片中的敏感信息做遮盖与匿名化，产出可审计脱敏清单 |
 | author | hui.zhao18 |
 | department | BUCON |
-| Version（对外发布标识） | V1.6.0 |
+| Version（对外发布标识） | V1.6.1 |
 | Usage_scope | 云端本地都能使用 |
-| version（内网装载 semver） | 1.6.0 |
+| version（内网装载 semver） | 1.6.1 |
 | license | MIT |
 
 > 完整文件头见 `SKILL.md` frontmatter。`Version` 与 `version` 并列：
@@ -215,9 +215,9 @@ python3 scripts/endpoint_check.py --base-url http://llm-gateway.intranet.corp/v1
 
 ```bash
 python3 scripts/build_package.py
-# 产出 dist/doc-redact-1.6.0.zip
-#      dist/doc-redact-1.6.0.zip.sha256      （完整性摘要）
-#      dist/doc-redact-1.6.0.manifest.json  （逐文件 SHA256 + 依赖声明 + 依赖锁定摘要 + 构建环境）
+# 产出 dist/doc-redact-1.6.1.zip
+#      dist/doc-redact-1.6.1.zip.sha256      （完整性摘要）
+#      dist/doc-redact-1.6.1.manifest.json  （逐文件 SHA256 + 依赖声明 + 依赖锁定摘要 + 构建环境）
 ```
 
 打包时自动剥离 `tests/`、`docs/`、`.github/`、`scripts/mine_*.py` 等开发资产，
@@ -233,15 +233,15 @@ python3 scripts/build_package.py
 ```bash
 # 装载前完整校验（验签 + 摘要 + 包内逐文件哈希 + lock 一致性 + SBOM）
 python3 scripts/verify_release.py \
-  --package doc-redact-1.6.0.zip \
-  --sha256  doc-redact-1.6.0.zip.sha256 \
-  --sig     doc-redact-1.6.0.zip.sig \
+  --package doc-redact-1.6.1.zip \
+  --sha256  doc-redact-1.6.1.zip.sha256 \
+  --sig     doc-redact-1.6.1.zip.sig \
   --public-key release-public.asc \
-  --sbom    doc-redact-1.6.0.sbom.json \
+  --sbom    doc-redact-1.6.1.sbom.json \
   --lock    requirements.lock.txt
 # 退出码非 0 → 禁止装载
 
-unzip doc-redact-1.6.0.zip -d /opt/agent-skills/doc-redact
+unzip doc-redact-1.6.1.zip -d /opt/agent-skills/doc-redact
 
 # 离线安装（内网无公网 pip）—— 推荐按锁定文件安装，强制哈希校验
 pip install --no-index --find-links=/opt/wheelhouse --require-hashes \
