@@ -424,7 +424,7 @@ def detect_rosters_in_json(text: str, common: set[str] | None) -> list[dict[str,
     """在 JSON 文本中检测名册形态的字符串数组。"""
     try:
         data = json.loads(text)
-    except Exception:  # noqa: BLE001 — 非法 JSON 交由其他检查处理
+    except (ValueError, TypeError):  # 非法 JSON 交由其他检查处理
         return []
     findings: list[dict[str, Any]] = []
     for path, values in _walk_json_lists(data):
@@ -490,7 +490,7 @@ def load_baseline(repo: Path) -> set[tuple[str, str]]:
         return set()
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:  # noqa: BLE001
+    except (OSError, ValueError):
         return set()
     entries = data.get("entries") if isinstance(data, dict) else None
     out: set[tuple[str, str]] = set()
@@ -538,7 +538,7 @@ def check_manifest_stripped(manifest_path: Path) -> list[str]:
         return [f"manifest 不存在：{manifest_path}"]
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except Exception as exc:  # noqa: BLE001
+    except (OSError, ValueError) as exc:
         return [f"manifest 解析失败：{exc}"]
     if data.get("pii_stripped") is not True:
         return [f"manifest.pii_stripped 必须为 true，实际为 {data.get('pii_stripped')!r}"]
