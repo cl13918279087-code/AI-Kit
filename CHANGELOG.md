@@ -61,8 +61,10 @@
   `except ImportError:` 兜底分支被计入「已覆盖」；CI 补装
   `requirements-optional.lock.txt` 后这些分支不再执行，实测降到 56.96%，
   导致 Coverage 作业自 #93 合并起**从未绿过**。
-  按 ratchet 只进不退的口径，此处**不上调也不下调**门槛，而是补测试把
-  CI 环境下的真实覆盖路径测起来；覆盖率提升后再同步上调阈值文件。
+  按 ratchet 只进不退的口径，此处**不下调**门槛，而是补测试把 CI 环境下
+  的真实覆盖路径测起来；补测后 CI 实测 redact_word 66.78%，门槛按
+  「CI 实测 - 0.5pp」重标为 66.28（common_rules 82.06 / manifest 92.95 /
+  pipeline 65.62 / overall 53.79），**Coverage 作业自 #93 合并以来首次转绿**。
 
 ### 维护
 
