@@ -43,10 +43,10 @@ from typing import Dict, List, Optional, Tuple
 
 try:
     from packaging.requirements import Requirement
-    from packaging.specifiers import SpecifierSet
+    from packaging.specifiers import SpecifierSet, InvalidSpecifier
     from packaging.version import Version, InvalidVersion
     _HAVE_PACKAGING = True
-except Exception:  # noqa: BLE001 — 无 packaging 时退化为内置解析
+except ImportError:  # 无 packaging 时退化为内置解析
     _HAVE_PACKAGING = False
 
 REPO = Path(__file__).resolve().parent.parent
@@ -89,10 +89,10 @@ def _satisfies(version: str, spec: str) -> bool:
     if not spec:
         return True
     if _HAVE_PACKAGING:
-        from packaging.specifiers import SpecifierSet
+        from packaging.specifiers import SpecifierSet, InvalidSpecifier
         try:
             return Version(version) in SpecifierSet(spec)
-        except Exception:  # noqa: BLE001
+        except (InvalidVersion, InvalidSpecifier):
             return False
     # 降级：仅支持 == 与 >=/< 的常见组合
     for part in re.split(r",", spec):
@@ -123,7 +123,7 @@ def _is_prerelease(version: str) -> bool:
     if _HAVE_PACKAGING:
         try:
             return Version(version).is_prerelease
-        except Exception:  # noqa: BLE001
+        except InvalidVersion:
             return False
     return bool(re.search(r"(a|b|rc|dev)\d*$", version, re.I))
 
@@ -196,13 +196,16 @@ def _requires_python_of(data: dict, ver: str) -> str:
     specs = [f.get("requires_python") for f in files if f.get("requires_python")]
     if not specs:
         return ""
+    if not _HAVE_PACKAGING:
+        return ""  # 无 packaging：拿不到「最严约束」，交由调用方按无约束处理
     # 逐条尝试构造 SpecifierSet，取能被构造且限制最多的一条
     best = ""
     best_set = None
     for spec in set(specs):
         try:
             ss = SpecifierSet(spec)
-        except Exception:  # noqa: BLE001, S112 — 约束解析不了就跳过该候选（不阻断生成）
+        except InvalidSpecifier:
+            # 约束解析不了就跳过该候选（不阻断生成）
             continue
         if best_set is None or len(ss) > len(best_set):
             best_set, best = ss, spec
@@ -216,9 +219,11 @@ def _compatible_with(specifier: str, python_version: str) -> bool:
     """
     if not specifier:
         return True
+    if not _HAVE_PACKAGING:
+        return True  # 无 packaging 时无法判定，保守放行（不因解析能力缺失阻断生成）
     try:
         return SpecifierSet(specifier).contains(python_version)
-    except Exception:  # noqa: BLE001
+    except (InvalidSpecifier, InvalidVersion):
         # 约束本身解析不了（罕见）时保守放行——不因为解析失败阻断生成
         return True
 
@@ -314,12 +319,15 @@ def _requires_python_of_version(name: str, version: str) -> str:
     specs = [f.get("requires_python") for f in files if f.get("requires_python")]
     if not specs:
         return ""
+    if not _HAVE_PACKAGING:
+        return ""
     best = ""
     best_set = None
     for spec in set(specs):
         try:
             ss = SpecifierSet(spec)
-        except Exception:  # noqa: BLE001, S112 — 约束解析不了就跳过该候选
+        except InvalidSpecifier:
+            # 约束解析不了就跳过该候选
             continue
         if best_set is None or len(ss) > len(best_set):
             best_set, best = ss, spec

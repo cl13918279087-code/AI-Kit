@@ -34,7 +34,9 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib
+import io
 import json
 import os
 import platform
@@ -182,7 +184,7 @@ def check_packages(rep: Report) -> None:
     """
     for mod, desc in REQUIRED_PACKAGES:
         try:
-            m = importlib.import_module(mod)
+            m = _import_quiet(mod)
             ver = getattr(m, "__version__", "") or _dist_version(mod)
             rep.add("B. Python 依赖", mod, STATUS_OK, ver or "已安装", desc)
         except Exception as exc:
@@ -195,7 +197,7 @@ def check_packages(rep: Report) -> None:
         impact = entry[3] if len(entry) > 3 else desc
         blocking = entry[4] if len(entry) > 4 else "否"
         try:
-            m = importlib.import_module(mod)
+            m = _import_quiet(mod)
             ver = getattr(m, "__version__", "") or _dist_version(mod)
             rep.add("B. Python 依赖", pkg, STATUS_OK, ver or "已安装", desc)
         except Exception:
@@ -211,11 +213,53 @@ def _dist_version(mod: str) -> str:
         import importlib.metadata as md
         mapping = {
             "docx": "python-docx", "PIL": "Pillow", "fitz": "pymupdf",
-            "cv2": "opencv-python",
+            "pymupdf": "pymupdf", "cv2": "opencv-python",
         }
         return md.version(mapping.get(mod, mod))
     except Exception:
         return ""
+
+
+def _import_quiet(mod: str):
+    """导入模块，并把该模块在导入期写到 stdout 的任何内容挪到 stderr。
+
+    【为什么需要这个】
+    `doctor.py --json` 的 stdout 必须是**纯 JSON**——Agent 编排侧直接
+    `json.loads(stdout)`，stdout 里多一个字符就解析失败。
+
+    但体检本身要 import 各种可选依赖，而这些库**会在导入时往 stdout
+    打印警告**。已确认的实际案例：
+        PyMuPDF ≥ 1.25 的 `import fitz` 会输出
+        "warning: The `fitz` API is deprecated and will be removed in
+         future. Use `import pymupdf` instead."
+    这行警告直接落在 stdout 上，导致 doctor.py --json 的输出变成
+    "warning: ...\n{...}"，`json.loads` 抛 JSONDecodeError。
+    该问题在 CI 装上可选依赖（requirements-optional.lock.txt）后暴露，
+    表现为 unit / coverage 两个作业的 doctor 相关用例集体长红（11 例）。
+
+    修法：**导入期重定向 stdout → stderr**，无论第三方库打印什么，
+    stdout 始终只承载 doctor 自己输出的 JSON。
+
+    另：`fitz` 是 PyMuPDF 的旧别名（≥1.24.3 起官方名是 `pymupdf`），
+    新版会打弃用警告、后续版本可能直接移除。这里优先试 `pymupdf`，
+    找不到再回退 `fitz`，两个名字都拿不到才算缺失。
+    """
+    candidates = ["pymupdf", "fitz"] if mod == "fitz" else [mod]
+    last_exc: BaseException | None = None
+    for cand in candidates:
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                m = importlib.import_module(cand)
+        except ImportError as exc:
+            last_exc = exc
+            continue
+        noise = buf.getvalue()
+        if noise:
+            sys.stderr.write(noise)
+        return m
+    raise ImportError(
+        f"无法导入 {mod}（尝试过 {', '.join(candidates)}）：{last_exc}")
 
 
 # ---------------------------------------------------------------------------

@@ -1,5 +1,44 @@
 # Changelog
 
+## [Unreleased]
+
+> **main 领先 Release 说明**：本节变更已合并入 main，**尚未发布为 Release**。
+> 当前最新 Release 为 v1.6.0（tag `v1.6.0`）；main 相对 v1.6.0 的领先内容为
+> v1.6.0 发布后追加的流水线/工具链修复（Release 版本号提取、CI 可选依赖
+> 漏装、lock 生成器 Python 兼容性校验、doctor.py --json 输出纯净性）。
+> 下一版（v1.6.1）发布时并入本节。
+
+### 修复
+
+- **Release 流水线版本号提取失败（硬阻断，Release 无法产出）**：release.yml
+  三处内联正则用 `read_text()[:400]` 截断取版本，#84 新增的注释把
+  `version: 1.6.0` 挤到第 689 字符 → 正则返回 None → 流水线崩在
+  `AttributeError: 'NoneType' object has no attribute 'group'`。
+  新增 `scripts/tools/read_version.py`，按 frontmatter 边界（首行 `---`
+  到下一个 `---`）解析，不再依赖「前 N 字符恰好含版本号」。
+- **CI 漏装可选依赖导致 unit / coverage 长红**：#84 把依赖拆成必装/可选
+  两个文件后，CI 的 5 处安装步骤未同步补 `requirements-optional.lock.txt`，
+  报 `ModuleNotFoundError: No module named 'docx'`。已补齐。
+- **lock 生成器不校验目标 Python 兼容性**：原实现只看版本约束不看
+  `requires_python`，numpy 被解析到 2.5.5（声明 `requires_python>=3.12`），
+  而 CI 跑 3.11 装不上 → Lock 作业报「仓库 pin 与重新编译结果不一致」。
+  新增 `TARGET_PYTHON="3.11"` 并在 pip 解析后逐个复核、不兼容则按目标
+  版本重选（numpy 2.5.5 → 2.4.6）。
+- **CI 把 doctor.py 的「告警」当「失败」**：doctor 退出码 2 表示「无失败项
+  但有能力降级」，CI 原按非零即红。改为只对 1（阻断）/3（自检无法执行）
+  判红，2 记为 WARN。
+- **doctor.py --json 的 stdout 被第三方警告污染**：体检需 import 可选依赖，
+  而 PyMuPDF ≥ 1.25 的 `import fitz` 会往 stdout 打印弃用警告，
+  使 `--json` 输出变成 `warning: ...\n{...}` → `json.loads` 抛
+  JSONDecodeError（CI 11 例长红）。现导入期重定向 stdout → stderr，
+  stdout 始终只承载 JSON。
+
+### 维护
+
+- 裸 except 增量门禁：新增代码中的 `except Exception` 全部改写为具体
+  异常类型（`ImportError` / `InvalidSpecifier` / `InvalidVersion`），
+  存量豁免基线保持只减不退。
+
 ## [1.6.0] - 2026-12-13（v1.6.0 内网分发版：批次十三 #83/#84 + 批次十四 #85–#94 架构与安全审计整改）
 ### 批次十三 #83 文档级偏移漂移修复 + #84 装载验证改进项
 
