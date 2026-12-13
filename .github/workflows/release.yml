@@ -82,8 +82,24 @@ jobs:
 
       - name: 构建分发包
         run: |
-          python scripts/build_package.py --outdir ./dist
+          # Issue #96：发布包必须脱敏。历史事故——本行漏传 --strip-pii，
+          # 导致 v1.6.0 / v1.6.1 两个公开包与公开仓库均携带 7,399 条客户真实姓名。
+          # 此处强制开启，并以 --generic-dist 声明「通用分发」（构建机上不存本行花名册，
+          # 包内只写空白模板，由部署方注入），随后由断言步骤二次把关。
+          python scripts/build_package.py --outdir ./dist --strip-pii --generic-dist
           ls -la dist/
+
+      - name: 发布包 PII 断言（Issue #96）
+        run: |
+          # 三重断言，任一不满足即中止发布：
+          #   1) manifest 声明 pii_stripped == true；
+          #   2) 包内不得含名册形态数组（--strict：存量基线不豁免）；
+          #   3) 包内 config.json 的 full_name_list / extra_name_list 必须为空。
+          VER=$(python scripts/tools/read_version.py)
+          python scripts/scan_repo_pii.py \
+            --package "dist/doc-redact-${VER}.zip" \
+            --manifest "dist/doc-redact-${VER}.manifest.json" \
+            --strict
 
       - name: 生成 SBOM（CycloneDX 1.5）
         run: |

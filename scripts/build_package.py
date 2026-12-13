@@ -608,7 +608,8 @@ def collect_files(include_dev: bool) -> List[Tuple[Path, str]]:
 
 
 def strip_pii_from_config(cfg: Dict[str, Any],
-                          roster_path: Optional[str] = None) -> Dict[str, Any]:
+                          roster_path: Optional[str] = None,
+                          generic_dist: bool = False) -> Dict[str, Any]:
     """分发包脱敏：移除内联真实人名库（保留字频表以维持闸门能力）。
 
     【为什么要改】
@@ -638,9 +639,17 @@ def strip_pii_from_config(cfg: Dict[str, Any],
     3. 都没有 → **拒绝打包**。
        保留上游这条安全契约：没有花名册就交付一个"看着干净但
        精确匹配层为空"的包，等于交付残缺品。
+
+    【通用分发包例外（Issue #96）】
+    公开 Release 面向不特定部署方，构建机上**不存任何本行花名册**（也不该存）。
+    此时由 `--generic-dist` 显式声明：包内只写空白花名册模板，精确匹配层
+    由部署方注入。探针：不传该旗标时仍拒绝，避免“无名单也打包”成为默认行为。
     """
     ext = str(roster_path or "").strip() or str(
         cfg.get("full_name_list_file") or "").strip()
+    if not ext and generic_dist:
+        ext = "scripts/data/full_name_list.txt"
+        print("[warn] 通用分发模式：包内不含任何本行花名册，精确匹配层由部署方注入")
     if not ext:
         raise SystemExit(
             "[拒绝] --strip-pii 需要指定本行员工花名册：\n"
@@ -682,6 +691,11 @@ def strip_pii_from_config(cfg: Dict[str, Any],
         cfg["bank_names"] = []
         cfg["bank_names_file"] = str(
             cfg.get("bank_names_file") or "scripts/data/bank_names.txt")
+
+    # (3b) 剥离生僻字否决名单（Issue #96）：126 条条目为真实姓名，同属 PII
+    layer = cfg.get("name_rare_char_layer")
+    if isinstance(layer, dict) and layer.get("veto_words"):
+        layer["veto_words"] = []
 
     # (4) 移除业务词保护表中的客户项目组名
     #     「尖刀组」是历史客户的项目组代号，被列入保护表意味着**豁免脱敏**。
@@ -866,8 +880,54 @@ pip install -r requirements-optional.txt
     _zip_write(out_zip, README_DIST, text.encode("utf-8"))
 
 
+def strip_pii_from_rule_file(data: Dict[str, Any],
+                             roster_rel: str) -> Tuple[Dict[str, Any], bool]:
+    """对 `scripts/rules/*.json` 做与 config.json 同口径的 PII 剥离。
+
+    【为何必需（Issue #96 根因链）】
+    Issue #92 把配置按规则域拆到 `rules/*.json`，加载顺序是
+    `config.json`（快照） → `rules/*.json`（**覆盖**）。
+    而 `strip_pii_from_config` 只改写了 `scripts/config.json`，
+    `rules/name.json` 里的完整名单仍在包里，并在运行时覆盖掉空名单——
+    **“脱敏包”仍携带 7,399 条真实姓名**。分发包扫描（#96）实测：
+    旧包与新建剥离包都报 `rules/name.json :: $.full_name_list 7399 条`。
+
+    返回 (新数据, 是否发生修改)。
+    """
+    changed = False
+
+    for key in ("full_name_list", "extra_name_list"):
+        if data.get(key):
+            data[key] = []
+            changed = True
+    if "full_name_list_file" in data and not str(data.get("full_name_list_file") or ""):
+        data["full_name_list_file"] = roster_rel
+        changed = True
+    if data.get("bank_names"):
+        data["bank_names"] = []
+        data["bank_names_file"] = str(data.get("bank_names_file") or "scripts/data/bank_names.txt")
+        changed = True
+
+    layer = data.get("name_rare_char_layer")
+    if isinstance(layer, dict) and layer.get("veto_words"):
+        # 否决名单的条目本身也是从客户文档采集的真实姓名（实测 126 条，姓氏占比 99.2%）
+        layer["veto_words"] = []
+        changed = True
+
+    gw = data.get("biz_guard_words")
+    if isinstance(gw, list) and gw:
+        client_terms = ("尖刀组", "尖刀测试")
+        kept = [w for w in gw if not any(t in str(w) for t in client_terms)]
+        if len(kept) != len(gw):
+            data["biz_guard_words"] = kept
+            changed = True
+
+    return data, changed
+
+
 def build(outdir: Path, include_dev: bool, strip_pii: bool,
-          roster_path: Optional[str] = None) -> Path:
+          roster_path: Optional[str] = None,
+          generic_dist: bool = False) -> Path:
     version = read_version()
     outdir.mkdir(parents=True, exist_ok=True)
     zip_path = outdir / f"doc-redact-{version}.zip"
@@ -882,7 +942,7 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
     src_cfg = json.loads((PKG_ROOT / cfg_rel).read_text(encoding="utf-8"))
     case_name_rules = _case_name_redactions(src_cfg)
     if strip_pii:
-        cfg_override = strip_pii_from_config(src_cfg, roster_path)
+        cfg_override = strip_pii_from_config(src_cfg, roster_path, generic_dist)
 
     manifest: Dict[str, Any] = {
         "package": "doc-redact",
@@ -899,6 +959,20 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
             if rel == cfg_rel and cfg_override is not None:
                 data = json.dumps(cfg_override, ensure_ascii=False,
                                   indent=2).encode("utf-8")
+            elif (strip_pii and cfg_override is not None
+                  and rel.startswith("scripts/rules/") and rel.endswith(".json")):
+                # Issue #96：rules/*.json 覆盖 config.json，必须同口径剥离
+                # （否则名单从拆分配置回流，剥离等于没做）
+                try:
+                    rule_data = json.loads(data.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    rule_data = None
+                if isinstance(rule_data, dict):
+                    roster_rel = str(cfg_override.get("full_name_list_file") or "")
+                    rule_data, changed = strip_pii_from_rule_file(rule_data, roster_rel)
+                    if changed:
+                        data = json.dumps(rule_data, ensure_ascii=False,
+                                          indent=2).encode("utf-8")
             # 文本类文件改写客户案例引用：
             #   · 机构名规则 → 全部文本文件
             #   · 案例人名规则 → 仅源码与文档（名单/语料等数据文件不改写，
@@ -1014,10 +1088,13 @@ def main() -> int:
                     help="移除配置内联真实人名库（须提供 --roster 或已配置 full_name_list_file）")
     ap.add_argument("--roster", default="",
                     help="本行员工花名册文件路径（--strip-pii 必需，除非 config.json 已配置）")
+    ap.add_argument("--generic-dist", action="store_true",
+                    help="通用分发模式：允许 --strip-pii 无花名册，包内只写空白模板（公开 Release 用）")
     args = ap.parse_args()
 
     outdir = Path(args.outdir)
-    zip_path = build(outdir, args.include_dev, args.strip_pii, args.roster)
+    zip_path = build(outdir, args.include_dev, args.strip_pii, args.roster,
+                     args.generic_dist)
 
     digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
     print(f"[完成] 分发包：{zip_path}")
