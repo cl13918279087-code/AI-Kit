@@ -3,10 +3,10 @@
   "modules": {
     "scripts/common_rules.py": 81.98,
     "scripts/manifest.py": 92.95,
-    "scripts/pipeline.py": 64.72,
-    "scripts/redact_word.py": 60.54
+    "scripts/pipeline.py": 65.54,
+    "scripts/redact_word.py": 66.3
   },
-  "note": "阈值为实测基线下浮 0.5 个百分点（ratchet 口径）：不得低于本值；覆盖率提升后应同步上调本文件",
+  "note": "阈值为实测基线下浮 0.5 个百分点（ratchet 口径）：不得低于本值；覆盖率提升后应同步上调本文件。【Issue #95】原基线在「开发机未装可选依赖」的环境下标定——依赖缺失使大量 `except ImportError:` 兜底分支被计入已覆盖；CI 补装可选依赖后这些分支不再执行，redact_word 实测降到 56.96%，Coverage 作业自 #93 起从未绿过。#95 补齐嵌入附件（OLE）递归脱敏等真实未覆盖路径后，按 CI 基线 + 实测增量重标 redact_word / pipeline 阈值。",
   "overall": 53.08,
   "version": 1
 }

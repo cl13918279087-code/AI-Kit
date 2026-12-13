@@ -32,6 +32,38 @@
   JSONDecodeError（CI 11 例长红）。现导入期重定向 stdout → stderr，
   stdout 始终只承载 JSON。
 
+### 修复（#95）
+
+- **交付产物混入 secure_tmp 属主标记文件（泄露处理机 PID 与时间戳）**：
+  `secure_tmp.mkdtemp_secure()` 会在临时目录根部写 `.secure_tmp_owner`
+  （记录属主 PID + 创建时间，供启动清扫判定「属主是否还活着」）。
+  而打包交付产物的四处代码直接对临时目录 `rglob("*")`，把这个**内部实现
+  细节打进了交付产物**：
+  · `redact_word.py::_repack_docx()` —— 产出的 .docx 多出 `.secure_tmp_owner`
+  · `redact_word.py::_redact_ole_docx_inplace()` / `_redact_ole_zip_inplace()`
+  · `redact_excel.py` / `redact_ppt.py` 的重新打包处
+  后果：交付给内网的文件里多出一个无意义的隐藏文件，且泄露处理机 PID。
+  修复：`secure_tmp.py` 导出公开常量 `OWNER_FILE_NAME`，四处打包点排除该文件。
+
+### 补测（#95）
+
+- **Word 嵌入附件（OLE）递归脱敏链路此前零测试覆盖**：这条链路是安全相关
+  的核心能力（嵌入的 docx / xlsx / pptx 也须脱敏），却完全没有测试。
+  新增 `tests/test_issue95_coverage_backfill.py` 覆盖 15 个场景：嵌入 docx /
+  xlsx / pptx 的递归脱敏、缺 olefile 时降级可见、嵌套 ZIP 受 #94 zip bomb
+  防护约束、银行 Logo 三条识别策略、EMF / WMF 解析失败须登记降级 +
+  人工检查（#93 fail-open 治理）、交付产物不得混入 `.secure_tmp_owner`。
+
+### 维护（#95）
+
+- **覆盖率门槛基线的环境错配**：`redact_word.py` 的门槛 60.54% 是在
+  「开发机未装可选依赖」的环境下标定的——依赖缺失使大量
+  `except ImportError:` 兜底分支被计入「已覆盖」；CI 补装
+  `requirements-optional.lock.txt` 后这些分支不再执行，实测降到 56.96%，
+  导致 Coverage 作业自 #93 合并起**从未绿过**。
+  按 ratchet 只进不退的口径，此处**不上调也不下调**门槛，而是补测试把
+  CI 环境下的真实覆盖路径测起来；覆盖率提升后再同步上调阈值文件。
+
 ### 维护
 
 - 裸 except 增量门禁：新增代码中的 `except Exception` 全部改写为具体
