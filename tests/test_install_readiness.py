@@ -110,6 +110,46 @@ def test_doctor_strict_mode_promotes_warn():
         assert strict.returncode == 1
 
 
+def test_doctor_json_stdout_is_pure_json_even_with_noisy_dependency(tmp_path):
+    """doctor --json 的 stdout 必须是纯 JSON——依赖库在导入期打印警告也不得污染。
+
+    【回归背景】CI 装上可选依赖（requirements-optional.lock.txt）后，
+    PyMuPDF ≥ 1.25 的 `import fitz` 往 stdout 打印了一行弃用警告，
+    使 `--json` 输出变成 "warning: ...\\n{...}"，
+    `json.loads` 抛 JSONDecodeError，unit / coverage 两个作业 11 例长红。
+
+    本用例用一个「导入时打印噪声」的假模块复现该场景，
+    断言 stdout 仍可被 json.loads 解析、噪声被挪到 stderr。
+    """
+    fake = tmp_path / "noisy_dep"
+    fake.mkdir()
+    (fake / "fitz.py").write_text(
+        "print(\"warning: The `fitz` API is deprecated and will be removed \"\n"
+        "      \"in future. Use `import pymupdf` instead.\")\n"
+        "__version__ = '0.0.0'\n",
+        encoding="utf-8",
+    )
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(fake) + os.pathsep + env.get("PYTHONPATH", "")
+    r = subprocess.run(
+        [sys.executable, str(SCRIPTS / "doctor.py"), "--json"],
+        capture_output=True, text=True, cwd=str(REPO), env=env)
+    assert r.returncode in (0, 1, 2, 3), r.stderr
+    # stdout 必须能被直接解析——不能有任何前置噪声
+    data = json.loads(r.stdout)
+    assert "checks" in data
+    # 被挪走的噪声应出现在 stderr，而不是被静默丢弃
+    assert "deprecated" in r.stderr
+
+
+def test_redact_pdf_prefers_pymupdf_module():
+    """redact_pdf.py 优先用官方模块名 pymupdf，回退旧别名 fitz。"""
+    src = (SCRIPTS / "redact_pdf.py").read_text(encoding="utf-8")
+    assert "import fitz" not in src.replace("`import fitz`", ""), \
+        "redact_pdf.py 不应再直接 import fitz（弃用警告会污染 stdout）"
+    assert "_import_pymupdf" in src
+
+
 # ===========================================================================
 # 2. requirements 声明完整性
 # ===========================================================================

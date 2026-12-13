@@ -24,6 +24,41 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from common_rules import apply_redactions, set_agent_decisions_override, _get_skip_texts
 
+
+def _import_pymupdf():
+    """导入 PyMuPDF，优先用官方模块名 `pymupdf`，回退旧别名 `fitz`。
+
+    【为什么要统一走这里】
+    PyMuPDF ≥ 1.25 起，`import fitz` 会往 **stdout** 打印一行弃用警告：
+        warning: The `fitz` API is deprecated and will be removed in
+        future. Use `import pymupdf` instead.
+    而本脚本的输出（配合 pipeline.py）是要被上层当机器可读内容消费的，
+    stdout 里多这一行就等于污染输出契约。同理，后续 PyMuPDF 版本可能
+    直接移除 `fitz` 别名，届时 `import fitz` 会 ImportError。
+
+    统一入口后：① 优先官方名，避开弃用警告；② 旧版 PyMuPDF 仍能回退；
+    ③ stdout 保持纯净。
+    """
+    import contextlib
+    import io as _io
+    import importlib
+    import sys as _sys
+
+    last_exc = None
+    for name in ("pymupdf", "fitz"):
+        buf = _io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                mod = importlib.import_module(name)
+        except ImportError as exc:
+            last_exc = exc
+            continue
+        noise = buf.getvalue()
+        if noise:
+            _sys.stderr.write(noise)
+        return mod
+    raise ImportError(f"PyMuPDF 未安装（pymupdf/fitz 均不可导入）：{last_exc}")
+
 # Tesseract 路径自动检测（从 config.json 读取）
 import shutil
 import subprocess, platform
@@ -55,7 +90,7 @@ def detect_pdf_type(input_path: str) -> str:
     判断 PDF 是文本型还是图片扫描版。
     策略：遍历所有页面，只要有任意一页包含可提取文本块，即为文本型。
     """
-    import fitz  # PyMuPDF
+    fitz = _import_pymupdf()
 
     doc = fitz.open(input_path)
     try:
@@ -78,7 +113,7 @@ def redact_pdf_text(input_path: str, output_path: str) -> dict:
     处理文本型 PDF：遍历每个字符/单词的边界框，
     用黑色矩形遮盖敏感区域，并在原位写入占位符文本。
     """
-    import fitz  # PyMuPDF
+    fitz = _import_pymupdf()
     import numpy as np
 
     counts = {}
@@ -138,7 +173,7 @@ def _detect_and_redact_logo_pdf(page, text_bbox, text: str) -> None:
     if "银行" not in text:
         return
 
-    import fitz  # PyMuPDF
+    fitz = _import_pymupdf()
     import numpy as np
 
     # 扩展搜索区域：文字左侧 300px
@@ -186,7 +221,7 @@ def redact_pdf_image(input_path: str, output_path: str) -> dict:
     """
     处理扫描版 PDF：将每页渲染为高清图片 → OCR → 坐标遮盖 → 替换页面。
     """
-    import fitz  # PyMuPDF
+    fitz = _import_pymupdf()
     import pytesseract
     from PIL import Image
     import numpy as np

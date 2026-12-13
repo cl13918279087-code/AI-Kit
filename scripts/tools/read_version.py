@@ -90,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         value = read_version(field=args.field, path=args.skill_md)
-    except Exception as exc:
+    except (OSError, ValueError, KeyError) as exc:
         print(f"[FAIL] 读取版本号失败：{exc}", file=sys.stderr)
         return 2
     print(value)
