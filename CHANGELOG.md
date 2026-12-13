@@ -1,5 +1,59 @@
 # Changelog
 
+## [Unreleased] - 2026-12-13（PII 门禁整改：#96 / #97）
+
+> 事故背景：v1.6.0 / v1.6.1 两个**公开**分发包与公开仓库均携带 7,399 条
+> 客户真实姓名（`scripts/config.json` 与 `scripts/rules/name.json`），
+> 自 `03aa268`（2026-11-24）起延续两个版本。本条为修复记录。
+
+### 修复
+
+- **发布构建从未开启 PII 剥离（#96，P0）**：`.github/workflows/release.yml`
+  构建命令为 `python scripts/build_package.py --outdir ./dist`，脱敏能力
+  （`--strip-pii`）早已存在但发布时从未传参，产物 manifest 恒为
+  `pii_stripped: false`。现强制传 `--strip-pii`，并在构建后新增
+  「发布包 PII 断言」步骤：`scan_repo_pii.py --package ... --manifest ... --strict`
+  三重把关（manifest 声明、包内名册、包内 config 名单），任一不满足即中止发布。
+- **`--strip-pii` 只洗快照、不洗规则文件（#96 根因之二）**：Issue #92 把配置
+  拆到 `scripts/rules/*.json` 后，加载顺序变为 `config.json`（快照）→
+  `rules/*.json`（**覆盖**）；而剥离只改写快照，`rules/name.json` 的完整名单
+  仍进包并在运行时覆盖掉空名单 —— **即使传了 `--strip-pii` 也等于没做**。
+  新增 `strip_pii_from_rule_file()`，对 `scripts/rules/*.json` 同口径剥离；
+  并同步清空 `name_rare_char_layer.veto_words`（126 条条目本身即真实姓名）。
+  实测：修复前剥离包仍报 `rules/name.json :: $.full_name_list 7399 条`，修复后归零。
+- **通用分发模式（#96）**：上游安全契约是「无花名册即拒绝打包」（避免交付
+  能力残缺的包）。公开 Release 面向不特定部署方，构建机上不应存在本行花名册，
+  故新增显式 `--generic-dist`：显式声明后允许无花名册，包内只写空白模板，
+  精确匹配层由部署方注入。**不传该旗标仍拒绝**，避免「无名单也打包」变成默认行为。
+- **仓库门禁完全不看人名（#97，P1）**：`scan_repo_pii.py` 原先只校验四家机构名，
+  对 7,399 条真实姓名始终绿灯。新增名册检测：
+  · 键名形态（`*_name_list` 且 ≥500 条）直接判可疑；
+  · 内容指纹（≥50 条、中文姓名形态 ≥90%、**以常见姓氏开头 ≥85%**、
+    与公开人名词典重合率 ≤5%）。
+  姓氏判据是关键：只用「中文短词 + 与词典零重合」时，姓名短语表、词边界对、
+  机构词根等词表类数组共误报 10 处（最多一处 2,988 条）；加姓氏判据后误报归零。
+- **存量基线增量门禁（#97）**：新增 `scripts/data/pii_baseline.json`，与 #93 的
+  ruff/mypy 增量门禁同构——存量 5 处登记放行（CI 保持常绿），**新增名册立即失败**；
+  发布路径与 `--package` 一律走 `--strict`，不读基线。每个基线条目都必须在
+  名册外置（#96 第 4 项）完成后删除。
+- **分发包扫描与断言（#96/#97）**：`scan_repo_pii.py` 新增 `--package`（扫 zip 内部）、
+  `--manifest`（断言 `pii_stripped=true`）、`--strict`、`--no-roster-check`。
+  实测可拦下历史泄漏包，对修复后的剥离包放行。
+
+### 安全
+
+- 扫描输出**永不回显名单内容**，只报条数、姓氏率与重合率，与 `--show-words`
+  的既定姿态一致，避免扫描日志成为二次泄露渠道。
+
+### 测试
+
+- 新增 `tests/test_issue97_roster_scan.py`（15 例）：指纹命中 / 短语表反例 /
+  公共词库豁免 / 基线豁免与 `--strict` 阻断 / 输出不泄露 / 分发包模式 /
+  历史泄漏包拦截。
+- 新增 `tests/test_issue96_release_pii.py`（10 例）：规则文件剥离 / 快照否决名单
+  剥离 / `--generic-dist` 必须显式 / release.yml 强制剥离与二次断言 / 端到端
+  构建后包内名单清零且字频表保留（识别能力不被剥离废掉）。
+
 ## [1.6.1] - 2026-12-13（v1.6.1 补丁版：修复 v1.6.0 发布流水线与 CI 长红）
 
 > **main 领先 Release 说明**：本节变更已合并入 main，随 tag `v1.6.1` 发布。

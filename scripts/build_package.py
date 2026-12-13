@@ -36,7 +36,7 @@ import sys
 import time
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 PKG_ROOT = Path(__file__).resolve().parent.parent
 sys_version = "1.0.0"
@@ -205,7 +205,7 @@ ENTRY_NAME_ASCII_REQUIRED = True
 #   不改写 scripts/data/common_name_dict.txt —— 那是 Apache-2.0 公共语料，
 #   与客户无关；里面与客户文档同名的条目属巧合，不是 PII。
 #
-TEXT_REDACTIONS: List[Tuple[str, str]] = [
+TEXT_REDACTIONS: list[tuple[str, str]] = [
     # --- 客户机构名 ---
     ("示例丁银行", "XX银行"),
     ("示例甲银行", "XX银行"),
@@ -223,7 +223,7 @@ TEXT_REDACTIONS: List[Tuple[str, str]] = [
 #   动态推导：覆盖 config 的 full_name_list / extra_name_list（名单一改就跟随）
 #   静态表：覆盖**已从名单中移除、但仍留在注释与文档里**的历史案例人名
 #   两者取并集，缺一不可。
-CASE_NAME_STATIC: List[Tuple[str, str]] = [
+CASE_NAME_STATIC: list[tuple[str, str]] = [
     ("王根利", "示例人名甲"),
     ("樊霖", "示例人名乙"),
     ("蔡新发", "示例人名丙"),
@@ -245,13 +245,13 @@ CASE_NAME_STATIC: List[Tuple[str, str]] = [
 _CASE_NAME_PLACEHOLDER = "示例人名"
 
 
-def _case_name_redactions(cfg: Dict[str, Any]) -> List[Tuple[str, str]]:
+def _case_name_redactions(cfg: dict[str, Any]) -> list[tuple[str, str]]:
     """推导「客户人名 -> 通用占位」改写规则 = 动态名单推导 ∪ 静态案例表。
 
     动态部分：从配置的两份客户名单推导（名单一改就自动跟随，不漏项）；
     静态部分：覆盖已从名单移除、但仍留在注释与文档里的历史案例人名。
     """
-    names: List[str] = []
+    names: list[str] = []
     seen = set()
     for key in ("full_name_list", "extra_name_list"):
         for n in (cfg.get(key) or []):
@@ -262,14 +262,14 @@ def _case_name_redactions(cfg: Dict[str, Any]) -> List[Tuple[str, str]]:
     names.sort(key=len, reverse=True)
     dynamic = [(n, _CASE_NAME_PLACEHOLDER) for n in names]
 
-    static: List[Tuple[str, str]] = []
+    static: list[tuple[str, str]] = []
     for src, dst in CASE_NAME_STATIC:
         if src not in seen:
             static.append((src, dst))
     return dynamic + static
 
 
-def sanitize_text(data: bytes, extra_rules: Optional[List[Tuple[str, str]]] = None,
+def sanitize_text(data: bytes, extra_rules: list[tuple[str, str]] | None = None,
                  apply_case_names: bool = True) -> bytes:
     """改写文本中的客户案例引用（机构名 / 案例人名）。
 
@@ -347,7 +347,7 @@ def _sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
-def collect_build_env() -> Dict[str, Any]:
+def collect_build_env() -> dict[str, Any]:
     """采集构建环境（Python 版本 + 当前环境已安装的关键依赖版本）。
 
     【为什么记录「当前环境已安装版本」而不是「lock 里的版本」】
@@ -358,14 +358,14 @@ def collect_build_env() -> Dict[str, Any]:
     """
     import importlib.metadata as md
 
-    env: Dict[str, Any] = {
+    env: dict[str, Any] = {
         "python_version": "{}.{}.{}".format(*sys.version_info[:3]),
         "python_implementation": platform.python_implementation(),
         "platform": platform.platform(),
         "dependencies": {},
     }
     # 关键依赖 = 必装 + 可选声明里的包名，取当前环境实际装到的版本
-    names: List[str] = []
+    names: list[str] = []
     for rel in ("requirements.txt", "requirements-optional.txt"):
         p = PKG_ROOT / rel
         if not p.exists():
@@ -385,13 +385,13 @@ def collect_build_env() -> Dict[str, Any]:
     return env
 
 
-def lock_info() -> Dict[str, Any]:
+def lock_info() -> dict[str, Any]:
     """返回 {sha256, present, pins} —— lock 文件摘要与 pin 清单。"""
     p = PKG_ROOT / LOCK_FILE
     if not p.exists():
         return {"sha256": None, "present": False, "pins": {}}
-    pins: Dict[str, str] = {}
-    cur: Optional[str] = None
+    pins: dict[str, str] = {}
+    cur: str | None = None
     for raw in p.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -403,9 +403,9 @@ def lock_info() -> Dict[str, Any]:
     return {"sha256": _sha256_of(p), "present": True, "pins": pins}
 
 
-def dev_lock_info() -> Dict[str, Any]:
+def dev_lock_info() -> dict[str, Any]:
     """可选 / 开发期 lock 的摘要（内网投产不需要，但随包留存以便内网自测）。"""
-    out: Dict[str, Any] = {}
+    out: dict[str, Any] = {}
     for key, rel in (("optional", OPT_LOCK_FILE), ("dev", DEV_LOCK_FILE)):
         p = PKG_ROOT / rel
         out[f"{key}_sha256"] = _sha256_of(p) if p.exists() else None
@@ -557,9 +557,9 @@ def _as_posix(rel: str) -> str:
     return rel.replace("\\", "/")
 
 
-def collect_files(include_dev: bool) -> List[Tuple[Path, str]]:
+def collect_files(include_dev: bool) -> list[tuple[Path, str]]:
     """收集待打包文件，返回 (源路径, 包内相对路径) 列表。"""
-    picked: Dict[str, Path] = {}
+    picked: dict[str, Path] = {}
 
     for rel in REQUIRED_INCLUDE:
         p = PKG_ROOT / rel
@@ -607,8 +607,9 @@ def collect_files(include_dev: bool) -> List[Tuple[Path, str]]:
     return sorted(((p, rel) for rel, p in picked.items()), key=lambda x: x[1])
 
 
-def strip_pii_from_config(cfg: Dict[str, Any],
-                          roster_path: Optional[str] = None) -> Dict[str, Any]:
+def strip_pii_from_config(cfg: dict[str, Any],
+                          roster_path: str | None = None,
+                          generic_dist: bool = False) -> dict[str, Any]:
     """分发包脱敏：移除内联真实人名库（保留字频表以维持闸门能力）。
 
     【为什么要改】
@@ -638,9 +639,17 @@ def strip_pii_from_config(cfg: Dict[str, Any],
     3. 都没有 → **拒绝打包**。
        保留上游这条安全契约：没有花名册就交付一个"看着干净但
        精确匹配层为空"的包，等于交付残缺品。
+
+    【通用分发包例外（Issue #96）】
+    公开 Release 面向不特定部署方，构建机上**不存任何本行花名册**（也不该存）。
+    此时由 `--generic-dist` 显式声明：包内只写空白花名册模板，精确匹配层
+    由部署方注入。探针：不传该旗标时仍拒绝，避免“无名单也打包”成为默认行为。
     """
     ext = str(roster_path or "").strip() or str(
         cfg.get("full_name_list_file") or "").strip()
+    if not ext and generic_dist:
+        ext = "scripts/data/full_name_list.txt"
+        print("[warn] 通用分发模式：包内不含任何本行花名册，精确匹配层由部署方注入")
     if not ext:
         raise SystemExit(
             "[拒绝] --strip-pii 需要指定本行员工花名册：\n"
@@ -659,7 +668,7 @@ def strip_pii_from_config(cfg: Dict[str, Any],
              if isinstance(n, str) and n]
     names += [n for n in (cfg.get("extra_name_list") or [])
               if isinstance(n, str) and n]
-    freq: Dict[str, int] = {}
+    freq: dict[str, int] = {}
     for name in names:
         for ch in name[1:]:
             freq[ch] = freq.get(ch, 0) + 1
@@ -683,6 +692,11 @@ def strip_pii_from_config(cfg: Dict[str, Any],
         cfg["bank_names_file"] = str(
             cfg.get("bank_names_file") or "scripts/data/bank_names.txt")
 
+    # (3b) 剥离生僻字否决名单（Issue #96）：126 条条目为真实姓名，同属 PII
+    layer = cfg.get("name_rare_char_layer")
+    if isinstance(layer, dict) and layer.get("veto_words"):
+        layer["veto_words"] = []
+
     # (4) 移除业务词保护表中的客户项目组名
     #     「尖刀组」是历史客户的项目组代号，被列入保护表意味着**豁免脱敏**。
     #     对通用分发包，客户项目代号本就该按普通机构名脱敏掉，
@@ -696,9 +710,9 @@ def strip_pii_from_config(cfg: Dict[str, Any],
     return cfg
 
 
-def _parse_requirements(path: Path) -> Dict[str, str]:
+def _parse_requirements(path: Path) -> dict[str, str]:
     """解析 requirements 文件为 {包名: 版本约束}（忽略注释与空行）。"""
-    deps: Dict[str, str] = {}
+    deps: dict[str, str] = {}
     if not path.exists():
         return deps
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -746,8 +760,8 @@ def _zip_write(zf: zipfile.ZipFile, arcname: str, data: bytes) -> None:
 
 
 def write_dist_readme(out_zip: zipfile.ZipFile, version: str,
-                      files: List[str], deps: Dict[str, str],
-                      opt_deps: Dict[str, str],
+                      files: list[str], deps: dict[str, str],
+                      opt_deps: dict[str, str],
                       pii_stripped: bool) -> None:
     """在包内写入安装与部署说明。"""
     pii_section = ""
@@ -866,8 +880,54 @@ pip install -r requirements-optional.txt
     _zip_write(out_zip, README_DIST, text.encode("utf-8"))
 
 
+def strip_pii_from_rule_file(data: dict[str, Any],
+                             roster_rel: str) -> tuple[dict[str, Any], bool]:
+    """对 `scripts/rules/*.json` 做与 config.json 同口径的 PII 剥离。
+
+    【为何必需（Issue #96 根因链）】
+    Issue #92 把配置按规则域拆到 `rules/*.json`，加载顺序是
+    `config.json`（快照） → `rules/*.json`（**覆盖**）。
+    而 `strip_pii_from_config` 只改写了 `scripts/config.json`，
+    `rules/name.json` 里的完整名单仍在包里，并在运行时覆盖掉空名单——
+    **“脱敏包”仍携带 7,399 条真实姓名**。分发包扫描（#96）实测：
+    旧包与新建剥离包都报 `rules/name.json :: $.full_name_list 7399 条`。
+
+    返回 (新数据, 是否发生修改)。
+    """
+    changed = False
+
+    for key in ("full_name_list", "extra_name_list"):
+        if data.get(key):
+            data[key] = []
+            changed = True
+    if "full_name_list_file" in data and not str(data.get("full_name_list_file") or ""):
+        data["full_name_list_file"] = roster_rel
+        changed = True
+    if data.get("bank_names"):
+        data["bank_names"] = []
+        data["bank_names_file"] = str(data.get("bank_names_file") or "scripts/data/bank_names.txt")
+        changed = True
+
+    layer = data.get("name_rare_char_layer")
+    if isinstance(layer, dict) and layer.get("veto_words"):
+        # 否决名单的条目本身也是从客户文档采集的真实姓名（实测 126 条，姓氏占比 99.2%）
+        layer["veto_words"] = []
+        changed = True
+
+    gw = data.get("biz_guard_words")
+    if isinstance(gw, list) and gw:
+        client_terms = ("尖刀组", "尖刀测试")
+        kept = [w for w in gw if not any(t in str(w) for t in client_terms)]
+        if len(kept) != len(gw):
+            data["biz_guard_words"] = kept
+            changed = True
+
+    return data, changed
+
+
 def build(outdir: Path, include_dev: bool, strip_pii: bool,
-          roster_path: Optional[str] = None) -> Path:
+          roster_path: str | None = None,
+          generic_dist: bool = False) -> Path:
     version = read_version()
     outdir.mkdir(parents=True, exist_ok=True)
     zip_path = outdir / f"doc-redact-{version}.zip"
@@ -876,15 +936,15 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
 
     # 配置脱敏（若启用）
     cfg_rel = "scripts/config.json"
-    cfg_override: Dict[str, Any] | None = None
+    cfg_override: dict[str, Any] | None = None
     # 客户人名改写规则：从**原始**配置的两份名单动态推导
     # （剥离后名单已空，无法再推导，故必须在剥离前取）
     src_cfg = json.loads((PKG_ROOT / cfg_rel).read_text(encoding="utf-8"))
     case_name_rules = _case_name_redactions(src_cfg)
     if strip_pii:
-        cfg_override = strip_pii_from_config(src_cfg, roster_path)
+        cfg_override = strip_pii_from_config(src_cfg, roster_path, generic_dist)
 
-    manifest: Dict[str, Any] = {
+    manifest: dict[str, Any] = {
         "package": "doc-redact",
         "version": version,
         "python_requires": ">=3.9",
@@ -899,6 +959,20 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
             if rel == cfg_rel and cfg_override is not None:
                 data = json.dumps(cfg_override, ensure_ascii=False,
                                   indent=2).encode("utf-8")
+            elif (strip_pii and cfg_override is not None
+                  and rel.startswith("scripts/rules/") and rel.endswith(".json")):
+                # Issue #96：rules/*.json 覆盖 config.json，必须同口径剥离
+                # （否则名单从拆分配置回流，剥离等于没做）
+                try:
+                    rule_data = json.loads(data.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    rule_data = None
+                if isinstance(rule_data, dict):
+                    roster_rel = str(cfg_override.get("full_name_list_file") or "")
+                    rule_data, changed = strip_pii_from_rule_file(rule_data, roster_rel)
+                    if changed:
+                        data = json.dumps(rule_data, ensure_ascii=False,
+                                          indent=2).encode("utf-8")
             # 文本类文件改写客户案例引用：
             #   · 机构名规则 → 全部文本文件
             #   · 案例人名规则 → 仅源码与文档（名单/语料等数据文件不改写，
@@ -1014,10 +1088,13 @@ def main() -> int:
                     help="移除配置内联真实人名库（须提供 --roster 或已配置 full_name_list_file）")
     ap.add_argument("--roster", default="",
                     help="本行员工花名册文件路径（--strip-pii 必需，除非 config.json 已配置）")
+    ap.add_argument("--generic-dist", action="store_true",
+                    help="通用分发模式：允许 --strip-pii 无花名册，包内只写空白模板（公开 Release 用）")
     args = ap.parse_args()
 
     outdir = Path(args.outdir)
-    zip_path = build(outdir, args.include_dev, args.strip_pii, args.roster)
+    zip_path = build(outdir, args.include_dev, args.strip_pii, args.roster,
+                     args.generic_dist)
 
     digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
     print(f"[完成] 分发包：{zip_path}")
