@@ -74,7 +74,7 @@ import json
 import random
 import sys
 from pathlib import Path
-from typing import Sequence
+from collections.abc import Sequence
 
 REPO = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = REPO / "scripts" / "data"
@@ -383,7 +383,7 @@ def _sample_surnames(count: int, rnd: random.Random,
     out: list[str] = []
     for _ in range(count):
         x = rnd.random()
-        for c, t in zip(chars, cum):
+        for c, t in zip(chars, cum, strict=True):
             if x <= t:
                 out.append(c)
                 break
@@ -434,7 +434,7 @@ def build_synthetic_roster(
     if target_lengths is None:
         target_lengths = dict(HISTORIC_LENGTH_QUOTA)
 
-    rnd = random.Random(SEED)
+    rnd = random.Random(SEED)  # noqa: S311 — 固定种子合成夹具生成，非安全用途，需可复现
     profile = _load_freq_profile()
     name_pool = _derive_name_char_pool(profile)
     surn_pool = _surname_pool(profile)
@@ -592,7 +592,7 @@ def build_synthetic_extra_names(count: int = EXTRA_NAME_COUNT,
     veto = _load_veto_words()
     grams = _load_biz_grams()
 
-    rnd = random.Random(EXTRA_SEED)
+    rnd = random.Random(EXTRA_SEED)  # noqa: S311 — 固定种子合成夹具生成，非安全用途，需可复现
     out: list[str] = []
     seen: set[str] = set()
 

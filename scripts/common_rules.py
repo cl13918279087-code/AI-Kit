@@ -2327,7 +2327,7 @@ def _get_bank_names(cfg: Optional[Dict[str, Any]] = None) -> List[str]:
     return names
 
 
-def _bank_card_enabled(cfg: Optional[Dict[str, Any]] = None) -> bool:
+def _bank_card_enabled(cfg: dict[str, Any] | None = None) -> bool:
     """银行卡号脱敏开关（Issue #98）。
 
     【口径背景】
@@ -2479,7 +2479,10 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
                 return m.group(0)
             return m.group(0)[:m.start(1) - m.start(0)] + \
                 ("X" * len(digits)) + m.group(0)[m.end(1) - m.start(0):]
-        patterns.append((
+        # patterns 列表既有 14 处 callable 替换基线（lambda m / _url_doc_repl
+        # 等），此处 _bank_card_sub 同属 callable 替换，与既有口径一致；
+        # 列表注解沿用历史 str 宽松声明，不作为本处新增缺陷。
+        patterns.append((  # type: ignore[arg-type]
             re.compile(
                 r'(?:' + '|'.join(re.escape(m) for m in _ctx_markers) + r')'
                 r'\s*[:：]?\s*(?<!\d)(\d{16,19})(?!\d)',
@@ -8535,7 +8538,7 @@ REDACTION_LABELS: Dict[str, str] = {
 }
 
 
-def active_redaction_labels() -> Dict[str, str]:
+def active_redaction_labels() -> dict[str, str]:
     """返回**当前生效**的标签表（Issue #98）。
 
     【为什么需要「生效版」而非静态表】

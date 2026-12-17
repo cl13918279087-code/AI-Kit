@@ -44,7 +44,6 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 #: 必选资产（分发包本体 + 摘要 + 清单 + SBOM）——缺任一即发布失败
 REQUIRED_PATTERNS = [
@@ -89,7 +88,7 @@ class Result:
     """校验结论收集器。"""
 
     def __init__(self) -> None:
-        self.items: List[Tuple[str, str, str]] = []
+        self.items: list[tuple[str, str, str]] = []
 
     def ok(self, name: str, detail: str) -> None:
         self.items.append((name, "OK", detail))
@@ -116,7 +115,7 @@ class Result:
 # 产物枚举
 # ---------------------------------------------------------------------------
 
-def list_assets(dist: Path) -> List[str]:
+def list_assets(dist: Path) -> list[str]:
     """列出 dist 下属于「分发资产」的文件名（排序）。"""
     if not dist.is_dir():
         return []
@@ -131,7 +130,7 @@ def list_assets(dist: Path) -> List[str]:
     return out
 
 
-def match_assets(assets: List[str], pattern: str) -> List[str]:
+def match_assets(assets: list[str], pattern: str) -> list[str]:
     """按 glob 匹配实际产物。"""
     return [a for a in assets if fnmatch.fnmatch(a, pattern)]
 
@@ -147,7 +146,7 @@ def _purpose_for(name: str) -> str:
 # 校验
 # ---------------------------------------------------------------------------
 
-def check_required(assets: List[str], res: Result) -> None:
+def check_required(assets: list[str], res: Result) -> None:
     """必选资产是否齐全。"""
     for pattern in REQUIRED_PATTERNS:
         hits = match_assets(assets, pattern)
@@ -157,7 +156,7 @@ def check_required(assets: List[str], res: Result) -> None:
             res.ok("必选资产", f"{pattern} → {', '.join(hits)}")
 
 
-def check_body_matches_assets(body: str, assets: List[str],
+def check_body_matches_assets(body: str, assets: list[str],
                               res: Result) -> None:
     """说明中的资产表须与实际产物**双向**一致。"""
     declared = _ASSET_ROW_RE.findall(body)
@@ -189,7 +188,7 @@ def check_body_matches_assets(body: str, assets: List[str],
         res.ok("产物→说明", f"实际 {len(assets)} 项资产均已在说明中登记")
 
 
-def check_command_executable(body: str, assets: List[str],
+def check_command_executable(body: str, assets: list[str],
                              res: Result) -> None:
     """校验命令引用的**分发资产**必须真实存在（否则命令不可执行）。"""
     refs = _CMD_FLAG_FILE_RE.findall(body)
@@ -222,7 +221,7 @@ def check_command_executable(body: str, assets: List[str],
 # Release 说明生成
 # ---------------------------------------------------------------------------
 
-def generate_body(version: str, assets: List[str]) -> str:
+def generate_body(version: str, assets: list[str]) -> str:
     """按**实际产物**生成 Release 说明（资产表与校验命令均动态产出）。"""
     table_rows = []
     for a in assets:
@@ -231,15 +230,15 @@ def generate_body(version: str, assets: List[str]) -> str:
     # 校验命令：按实际存在的资产拼装参数
     cmd_flags = []
     if match_assets(assets, "doc-redact-*.zip"):
-        cmd_flags.append("  --package doc-redact-{}.zip \\".format(version))
+        cmd_flags.append(f"  --package doc-redact-{version}.zip \\")
     if match_assets(assets, "doc-redact-*.zip.sha256"):
-        cmd_flags.append("  --sha256  doc-redact-{}.zip.sha256 \\".format(version))
+        cmd_flags.append(f"  --sha256  doc-redact-{version}.zip.sha256 \\")
     if match_assets(assets, "doc-redact-*.zip.sig"):
-        cmd_flags.append("  --sig     doc-redact-{}.zip.sig \\".format(version))
+        cmd_flags.append(f"  --sig     doc-redact-{version}.zip.sig \\")
         cmd_flags.append("  --public-key release-public.asc \\")
     if match_assets(assets, "doc-redact-*.sbom.json"):
-        cmd_flags.append("  --sbom    doc-redact-{}.sbom.json \\".format(version))
-    cmd_flags.append("  --manifest doc-redact-{}.manifest.json \\".format(version))
+        cmd_flags.append(f"  --sbom    doc-redact-{version}.sbom.json \\")
+    cmd_flags.append(f"  --manifest doc-redact-{version}.manifest.json \\")
     cmd_flags.append("  --lock    requirements.lock.txt")
     cmd = "\n".join(cmd_flags)
 
@@ -352,7 +351,7 @@ def main(argv=None) -> int:
     return 1 if res.failed else 0
 
 
-def _version_from_assets(assets: List[str]) -> Optional[str]:
+def _version_from_assets(assets: list[str]) -> str | None:
     """从资产名推断包版本（doc-redact-1.6.1.zip → 1.6.1）。"""
     for a in assets:
         m = re.match(r"doc-redact-(\d+(?:\.\d+)*)\.zip$", a)

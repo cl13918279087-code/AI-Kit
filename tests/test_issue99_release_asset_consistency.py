@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Issue #99 回归：Release 资产一致性校验 + 版本语义双轨
 
