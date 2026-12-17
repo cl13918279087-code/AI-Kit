@@ -118,11 +118,11 @@ def test_name_after_generic_word_still_masked():
     """通用机构词保留后，**紧邻的姓名仍须脱敏**（D-4 补丁）。
 
     「运营部」保留原文后，姓名通道的左边界（「前一字不得为汉字」）失效，
-    会导致「运营部韩慧丽」中的真名漏脱（金标回归）。
+    会导致「运营部储蔺」中的真名漏脱（金标回归）。
     """
-    out = apply_redactions("运营部韩慧丽向部门领导汇报")
+    out = apply_redactions("运营部储蔺向部门领导汇报")
     assert out == "运营部XXX向部门领导汇报", out
-    assert "韩慧丽" not in out
+    assert "储蔺" not in out
 
 
 def test_generic_word_following_text_kept():

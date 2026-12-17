@@ -83,7 +83,7 @@ def test_is_name_shaped():
     """姓名形态判定：姓 + 1~3 个名用字，支持复姓"""
     assert nrd.is_name_shaped("王根利"), "三字名应识别"
     assert nrd.is_name_shaped("李思远"), "三字名应识别"
-    assert nrd.is_name_shaped("张伟"), "二字名应识别"
+    assert nrd.is_name_shaped("陈邢張"), "二字名应识别"
     assert nrd.is_name_shaped("欧阳娜娜"), "复姓四字名应识别"
     assert not nrd.is_name_shaped("需求梳理"), "普通词组不应识别为姓名"
     assert not nrd.is_name_shaped(""), "空串不应识别"
@@ -107,7 +107,7 @@ def test_detect_name_columns_t1():
     # 表头角色词「成员」也应触发
     cols = nrd.detect_name_columns(
         ["成员", "职务"],
-        [["张伟", "组长"], ["李娜", "组员"]])
+        [["陈邢張", "组长"], ["盘怯薛", "组员"]])
     assert cols == [0], f"「成员」表头应判定为姓名列，实得 {cols}"
 
     # 稀疏列（有效值 <2）仅凭表头词判定
@@ -132,9 +132,9 @@ def test_detect_text_regions_t2():
         assert name in texts, f"名单段应包含「{name}」，实得 {texts}"
 
     # 粘连场景：分隔符后接动词，首项也不能丢
-    regions = nrd.detect_name_regions("核心组：蔡新发、张瑜、李明")
+    regions = nrd.detect_name_regions("核心组：蔡新发、刘巩敖、梁贲邬")
     texts = [t for r in regions for t in r.texts]
-    for name in ("蔡新发", "张瑜", "李明"):
+    for name in ("蔡新发", "刘巩敖", "梁贲邬"):
         assert name in texts, f"粘连名单段应包含「{name}」，实得 {texts}"
 
     # 无名单结构的普通文本不应误报为区域
@@ -146,7 +146,7 @@ def test_detect_text_regions_t2():
 def test_detect_signature_regions_t3():
     """T3：签名/落款区检测"""
     text = ("特此通知\n\n\n"
-            "签字：王海涛\n"
+            "签字：陈甘包涛\n"
             "日期：2026-01-01")
     regions = nrd.detect_signature_regions(text)
     assert regions, "签名区应被检出"

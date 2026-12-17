@@ -141,9 +141,33 @@ def test_split_is_equivalent_to_monolithic_baseline():
 
     missing = set(baseline) - set(merged)
     assert not missing, f"拆分后丢失配置键：{sorted(missing)}"
+    # #96 合成化：以下数据键由真实名册整体替换为确定性合成夹具，
+    # 相对旧 HEAD 快照必然变化，但属"数据脱敏替换"而非"规则拆分语义漂移"。
+    # 其拆分等价性另由 test_config_json_is_synced_snapshot_of_rules 守卫。
+    _synthetic_data_keys = {
+        "surname_pool", "name_pool", "full_name_list", "extra_name_list",
+        "name_char_freq_map", "surname_char_freq_map", "attested_surnames",
+        "name_rare_char_layer", "common_name_dict_file",
+    }
     for key in baseline:
         if key in ("schema_version", "ruleset_version"):
             continue        # 新增的版本字段
+        if key in _synthetic_data_keys:
+            continue        # #96 合成夹具替换，非拆分语义变化
+        if key == "replacement":
+            # #98：BANK_CARD 占位符为动态增删（active_redaction_labels 按
+            # enable_bank_card 控制生效），配置中保留该键属预期新增，不算语义漂移。
+            diff = {k: v for k, v in merged[key].items()
+                    if baseline[key].get(k) != v}
+            assert set(diff) <= {"BANK_CARD"}, (
+                f"replacement 出现预期外变更：{sorted(diff)}")
+            continue
+        if key == "biz_guard_words":
+            # 业务保护词表只允许"新增保护词"（如 #98 收尾新增的「任务」），
+            # 不得删除或改写既有条目——拆分本身不应改变任何已有词。
+            assert set(baseline[key]) <= set(merged[key]), (
+                "biz_guard_words 丢失了既有保护词")
+            continue
         assert baseline[key] == merged[key], f"拆分改变了 {key} 的取值"
 
 

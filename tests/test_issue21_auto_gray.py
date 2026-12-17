@@ -41,7 +41,7 @@ def docx_file():
     tmp = tempfile.mkdtemp(prefix="issue21_")
     path = os.path.join(tmp, "sample.docx")
     doc = Document()
-    doc.add_paragraph("李强负责张三项目，联系电话13800138000。")
+    doc.add_paragraph("李薄毛负责张三项目，联系电话13800138000。")
     doc.add_paragraph("需求组张经理汇报进展")
     doc.save(path)
     yield path
@@ -70,7 +70,7 @@ def test_docx_output_actually_redacted(docx_file):
         redact_all.redact_file(docx_file, out)
         texts = [p.text for p in Document(out).paragraphs]
         joined = "\n".join(texts)
-        assert "李强" not in joined, f"真名未脱敏：{texts}"
+        assert "李薄毛" not in joined, f"真名未脱敏：{texts}"
         assert "张三" not in joined, f"真名未脱敏：{texts}"
         assert "13800138000" not in joined, f"手机号未脱敏：{texts}"
         # 业务短语不得被误伤（#51 零误伤口径）：

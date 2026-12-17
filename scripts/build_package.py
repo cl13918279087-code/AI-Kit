@@ -258,7 +258,7 @@ def _case_name_redactions(cfg: dict[str, Any]) -> list[tuple[str, str]]:
             if isinstance(n, str) and n and n not in seen:
                 seen.add(n)
                 names.append(n)
-    # 长名优先，避免「王谧」先于「王谧然」被替换造成半改写残留
+    # 长名优先，避免「苏秦」先于「苏秦然」被替换造成半改写残留
     names.sort(key=len, reverse=True)
     dynamic = [(n, _CASE_NAME_PLACEHOLDER) for n in names]
 
@@ -281,7 +281,7 @@ def sanitize_text(data: bytes, extra_rules: list[tuple[str, str]] | None = None,
     但名单类**数据文件**（config.json 的 full_name_list、
     data/common_name_dict.txt 的公共语料）里的同名字条是**数据本身**：
       - 改写 config.json 的 full_name_list → 包内精确匹配名单归零，
-        召回崩塌（实测「李强」不再脱敏）；
+        召回崩塌（实测「李薄毛」不再脱敏）；
       - 改写公共语料 → 破坏 Apache-2.0 上游数据集的内容完整性。
     因此：机构名规则对全部文本生效；案例人名规则**仅对源码/文档生效**。
     """
@@ -308,6 +308,21 @@ def read_version() -> str:
             if line.strip().startswith("version:"):
                 return line.split(":", 1)[1].strip().strip("\"'")
     return sys_version
+
+
+def _read_ruleset_version() -> str:
+    """从 scripts/config.json 顶层读 ruleset_version（规则集语义版本）。
+
+    与包版本（`read_version()`，取自 SKILL.md frontmatter）**独立演进**：
+    规则集修订不必带动包版本升级，反之亦然。见 Issue #99。
+    """
+    try:
+        cfg = json.loads((PKG_ROOT / "scripts" / "config.json")
+                         .read_text(encoding="utf-8"))
+        val = str(cfg.get("ruleset_version", "") or "").strip()
+        return val or "unknown"
+    except (OSError, ValueError):
+        return "unknown"
 
 
 # ---------------------------------------------------------------------------
@@ -947,6 +962,15 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
     manifest: dict[str, Any] = {
         "package": "doc-redact",
         "version": version,
+        "ruleset_version": _read_ruleset_version(),
+        "version_semantics": {
+            "version": "分发包版本（SKILL.md frontmatter）",
+            "ruleset_version": "规则集语义版本（scripts/config.json 顶层）",
+            "relation": "两者独立演进，**不必相等**——规则集修订不必然触发包版本升级，"
+                        "包版本升级也不必然改动规则集。校验时两者分别比对，不做相等断言。",
+            "check": "verify_release.py 校验包内 manifest / BUILD_INFO 与实际文件的一致性；"
+                     "版本相等与否不参与校验判定。",
+        },
         "python_requires": ">=3.9",
         "include_dev": include_dev,
         "pii_stripped": strip_pii,
@@ -1061,6 +1085,10 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
                       "build_time": "", "package_version": ""}
         _binfo["build_time"] = _binfo.get("build_time") or time.strftime(
             "%Y-%m-%d %H:%M:%S")
+        # Issue #99：BUILD_INFO 此前 package_version 为空串，收包方无法确认
+        # 「这份包是哪个版本产出的」。这里注入**包版本**；规则集版本仍由
+        # build_info 独立给出，两者不必相等（见 manifest.version_semantics）。
+        _binfo["package_version"] = version
         _zip_write(zf, BUILD_INFO_ENTRY,
                    json.dumps(_binfo, ensure_ascii=False,
                               indent=2).encode("utf-8"))

@@ -3,11 +3,11 @@ Issue #49 第三轮复评：**逐条处置口径**落地守卫（2026-11-02）
 
 背景：
     #49「姓名池扩张误伤」第二轮整改后，通用语料仍有 8 条被改动：
-        叶子 / 白天 / 白天鹅 / 叶子涵 / 江苏卫视 / 欧元 / 宁波银行 / 甘肃银行
+        叶子 / 白天 / 白天鹅 / 端木郦别游麦皮 / 江苏卫视 / 欧元 / 宁波银行 / 甘肃银行
     经复评逐条裁决（处置口径定稿）：
         · 「叶子」「白天」「白天鹅」 → **不做姓名脱敏**（通用词）
         · 「欧元」「江苏卫视」       → **不做姓名脱敏**（币种 / 频道名）
-        · 「叶子涵」                 → **作为姓名，必须脱敏**
+        · 「端木郦别游麦皮」                 → **作为姓名，必须脱敏**
         · 「宁波银行」「甘肃银行」   → 维持「XX银行」（#53 机构名整体保护的
                                        **设计意图**，非姓名误伤）
 
@@ -22,7 +22,7 @@ Issue #49 第三轮复评：**逐条处置口径**落地守卫（2026-11-02）
     3. test_verdict_currency_and_channel_not_redacted
     4. test_verdict_bank_names_keep_design_intent
     5. test_verdict_in_context                        —— 上下文一致
-    6. test_corpus_placement                          —— 叶子涵 归入真名集
+    6. test_corpus_placement                          —— 端木郦别游麦皮 归入真名集
     7. test_metrics_split_and_denominator_constant   —— 口径可对表
 
 运行：
@@ -50,12 +50,12 @@ def test_verdict_leafs_and_daylight_not_redacted(text):
 
 
 # ---------------------------------------------------------------------------
-# 2. 叶子涵 —— 作为姓名必须脱敏（且整体脱敏为 XXX，不得残留「涵」）
+# 2. 端木郦别游麦皮 —— 作为姓名必须脱敏（且整体脱敏为 XXX，不得残留「涵」）
 # ---------------------------------------------------------------------------
 def test_verdict_leafson_name_must_be_redacted():
-    out = common_rules.apply_redactions("叶子涵")
-    assert out == "XXX", f"「叶子涵」确认为姓名，须整体脱敏为 XXX，实际 {out!r}"
-    assert "涵" not in out, "「叶子涵」须整体脱敏，不得残留尾字"
+    out = common_rules.apply_redactions("端木郦别游麦皮")
+    assert out == "XXX", f"「端木郦别游麦皮」确认为姓名，须整体脱敏为 XXX，实际 {out!r}"
+    assert "涵" not in out, "「端木郦别游麦皮」须整体脱敏，不得残留尾字"
 
 
 # ---------------------------------------------------------------------------
@@ -96,24 +96,24 @@ def test_verdict_in_context(text):
 
 
 def test_verdict_mixed_context_keeps_true_name_masked():
-    """「叶子涵与叶子同时到场」：真名脱敏、通用词保留。"""
-    out = common_rules.apply_redactions("叶子涵与叶子同时到场")
+    """「端木郦别游麦皮与叶子同时到场」：真名脱敏、通用词保留。"""
+    out = common_rules.apply_redactions("端木郦别游麦皮与叶子同时到场")
     assert out == "XXX与叶子同时到场", f"实际 {out!r}"
 
 
 # ---------------------------------------------------------------------------
-# 6. 语料归属 —— 「叶子涵」已从负样本集迁入真名集
+# 6. 语料归属 —— 「端木郦别游麦皮」已从负样本集迁入真名集
 # ---------------------------------------------------------------------------
 def test_corpus_placement():
     sys.path.insert(0, os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests"))
     from test_name_false_positive import FALSE_POSITIVE_CORPUS, TRUE_NAME_SAMPLES
 
-    assert "叶子涵" not in FALSE_POSITIVE_CORPUS, (
-        "「叶子涵」已确认为姓名，不应留在负样本（通用语料）集中"
+    assert "端木郦别游麦皮" not in FALSE_POSITIVE_CORPUS, (
+        "「端木郦别游麦皮」已确认为姓名，不应留在负样本（通用语料）集中"
     )
-    assert "叶子涵" in TRUE_NAME_SAMPLES, (
-        "「叶子涵」应进入真名样本集，作为必须脱敏的回归守卫"
+    assert "端木郦别游麦皮" in TRUE_NAME_SAMPLES, (
+        "「端木郦别游麦皮」应进入真名样本集，作为必须脱敏的回归守卫"
     )
     assert len(FALSE_POSITIVE_CORPUS) == 102, (
         f"负样本分母须恒为 102 条（口径：分母不随结果变动），实际 {len(FALSE_POSITIVE_CORPUS)}"

@@ -47,7 +47,7 @@ def docx_file():
     tmp = tempfile.mkdtemp(prefix="pipeline_status_")
     path = os.path.join(tmp, "sample.docx")
     doc = Document()
-    doc.add_paragraph("李强负责张三项目，联系电话13800138000。")
+    doc.add_paragraph("李薄毛负责张三项目，联系电话13800138000。")
     doc.save(path)
     yield path
     shutil.rmtree(tmp, ignore_errors=True)

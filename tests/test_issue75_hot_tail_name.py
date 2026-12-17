@@ -2,11 +2,11 @@
 
 【背景】
 #60（D-6）落地后发现一类**正交缺口**：尾字落在 hot 档的人名
-（周竹婷 / 杜钰 / 胡璐）在**无槽位上下文**下仍会整段泄漏。
+（江史符 / 杜钰 / 胡璐）在**无槽位上下文**下仍会整段泄漏。
 
 【根因】
 规则 D / E / S3' 锚点层的名字位是贪婪的（`姓氏 + 名字汉字{1,3}`），
-在「该文件由周竹婷签署」这类上下文里会把「周竹婷**签**」整体吞下；
+在「该文件由江史符签署」这类上下文里会把「江史符**签**」整体吞下；
 而 G7 跨词边界守卫识别出「签署」跨词 → **整段回退保留原文**
 → 人名整段泄漏。
 
@@ -36,7 +36,7 @@ from common_rules import apply_redactions, apply_redactions_counted  # noqa: E40
 
 
 # hot 档尾字的三个人名（#75 issue 复现样本）
-HOT_TAIL_NAMES = ["周竹婷", "杜钰", "胡璐"]
+HOT_TAIL_NAMES = ["江史符", "杜钰", "胡璐"]
 
 
 # ---------------------------------------------------------------------------
@@ -136,7 +136,7 @@ def test_no_residual_tail_created():
 
 def test_trimback_keeps_tail_char():
     """修剪回退保留被吞的尾字（尾字属于下一个词）。"""
-    out = apply_redactions("该文件由周竹婷签署")
+    out = apply_redactions("该文件由江史符签署")
     assert out.endswith("签署"), f"尾字被误脱：{out}"
     assert "XXX签" in out
 
@@ -155,5 +155,5 @@ def test_idempotent(name):
 
 def test_counts_label():
     """修剪回退须计入「姓名」类计数。"""
-    _, counts = apply_redactions_counted("该文件由周竹婷签署")
+    _, counts = apply_redactions_counted("该文件由江史符签署")
     assert counts.get("姓名", 0) >= 1

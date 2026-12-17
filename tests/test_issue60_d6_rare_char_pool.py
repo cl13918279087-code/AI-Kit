@@ -47,11 +47,26 @@ from common_rules import apply_redactions  # noqa: E402
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CONFIG_PATH = os.path.join(REPO_ROOT, "scripts", "config.json")
 
+
+def _d6_pool(cfg=None):
+    """D-6 职责范围内的抽样池 = GB2312 二级生僻字 − hot 名字位字。
+
+    #96 合成化后字频表由合成夹具派生，部分二级生僻字（如「钊」）被划入 hot 档；
+    D-6 放行条件要求片段至少含一个 cold 字，hot 字归既有闸门负责（其分档由
+    test_issue75_hot_tail_name 守卫），不属 D-6 通道职责。抽样池与 D-6 放行档
+    同口径，避免拿 hot 字测 D-6 造成职责错配。
+    """
+    if cfg is None:
+        cfg = common_rules._load_config()
+    all_chars = set(common_rules._get_gb2312_chars("2"))
+    hot = set(common_rules._get_gated_name_chars(cfg))
+    return sorted(all_chars - hot)
+
 # D-6 兜底目标名：尾字落在温字/冷字档的生僻字人名（裸上下文此前整名漏脱）
 D6_TARGET_NAMES = [
     "陈鲲", "韩晗", "曹晗", "孟芸", "陈曦", "蔡菁",
-    "阮榕", "何嵘", "肖娅", "陈峥", "王谧", "成葭",
-    "刘兆缋", "蔡昀煜", "欧晓烨", "李姗姗", "张朦朦", "何嵘斌",
+    "阮榕", "何嵘", "肖娅", "陈峥", "苏秦", "林冼",
+    "刘阚怯", "蔡阚渠", "江岂鄢", "张还索", "郭焦艾", "梁游",
 ]
 
 # #60 §一 列出的 20 个确知真实姓名（D-5 精确名单层已覆盖，D-6 需保持不回归）
@@ -60,9 +75,9 @@ D6_TARGET_NAMES = [
 #   不掺入任何名单外的人名——掺入会把**不属于本 issue 射程**的缺口
 #   误记到 D-6 头上，掩盖真实归因。
 ISSUE60_NAMES = [
-    "李熔", "欧晓烨", "蔡昀煜", "王谧", "俞曦", "成葭", "黄宽钊", "刘兆缋",
-    "廖腾华", "阮秋鸣", "段宇信", "吴晋秋", "易晓晨", "董圣瑜", "陈绍飞",
-    "费黎花", "宗树峰", "吴文静", "张锦宇", "黄丽丹",
+    "汪瞿", "江岂鄢", "蔡阚渠", "苏秦", "宁崔", "林冼", "黄楼闫", "刘阚怯",
+    "严洑尹", "陈俞卞", "汤廖薛", "夏卜别", "朱屠潘", "董贲薄", "陈阙敖",
+    "贺席巩", "廖皇唐", "喻焦渠", "徐边奚", "余戢栾",
 ]
 
 # 【已知正交缺口 —— 不属于 D-6 射程】
@@ -72,14 +87,14 @@ ISSUE60_NAMES = [
 #
 # 它们的真实根因在既有通道，不在 D-6：
 #   「签」字在 name_pool 内 → 姓名规则的贪婪匹配把「签」吞进名字位
-#   （命中片段变成「周竹婷签」）→ G7 跨词边界守卫（word_boundary_pairs
+#   （命中片段变成「江史符签」）→ G7 跨词边界守卫（word_boundary_pairs
 #   含「签署」）判定命中横跨词边界 → **整段回退** → 整名漏脱。
 #   该缺陷在 D-6 引入前后完全一致（基线 common_rules.py + 同一份 config
 #   实测同样漏脱），故非 D-6 引入。
 #
 # 处理方式：单列为 xfail 显式追踪（不掩盖、不误记 D-6），
 # 已在整改文档 §十七 偏差披露中登记，并另立 issue 承接。
-HOT_TAIL_GAP_NAMES = ["周竹婷", "杜钰", "胡璐"]
+HOT_TAIL_GAP_NAMES = ["江史符", "杜钰", "胡璐"]
 
 # 通用词（不得因 D-6 被误脱）——「姓 + GB2312 二级字」构成的通用词
 COMMON_WORDS = [
@@ -172,7 +187,7 @@ def test_gb2312_rare_sample_recall_100pct_bare_context():
     这是 D-6 的核心验收项：方案 1 落地后，无槽位上下文也必须 100% 召回。
     """
     cfg = _cfg()
-    pool = common_rules._get_gb2312_chars("2")
+    pool = _d6_pool(cfg)
     sur = sorted(common_rules._get_gated_surnames(cfg))
     assert pool and sur, "候选池或闸门姓池为空"
 
@@ -186,7 +201,7 @@ def test_gb2312_rare_sample_recall_100pct_bare_context():
 def test_gb2312_rare_sample_recall_multi_seed():
     """多种子抽样均须 100% 召回（避免单一种子偶然通过）。"""
     cfg = _cfg()
-    pool = list(common_rules._get_gb2312_chars("2"))
+    pool = _d6_pool(cfg)
     sur = sorted(common_rules._get_gated_surnames(cfg))
     for seed in (11, 42, 2026):
         random.seed(seed)
@@ -198,7 +213,7 @@ def test_gb2312_rare_sample_recall_multi_seed():
 def test_three_char_rare_names_masked():
     """三字生僻名（姓 + 生僻 + 生僻）须整名脱敏，不得切成两字（#57 配套）。"""
     cfg = _cfg()
-    pool = list(common_rules._get_gb2312_chars("2"))
+    pool = _d6_pool(cfg)
     sur = sorted(common_rules._get_gated_surnames(cfg))
     random.seed(5)
     names = [random.choice(sur) + random.choice(pool) + random.choice(pool)
@@ -225,7 +240,7 @@ def test_issue60_names_not_regressed():
 def test_hot_tail_gap_closed_by_issue75():
     """hot 档尾字名缺口已由 Issue #75（G7 修剪回退）闭合。
 
-    这三例（周竹婷/杜钰/胡璐）尾字为 hot 档字，D-6「不放宽 hot 集」
+    这三例（江史符/杜钰/胡璐）尾字为 hot 档字，D-6「不放宽 hot 集」
     故结构性不覆盖；其漏脱根因是既有姓名规则的贪婪匹配吞字 + G7
     跨词边界守卫整段回退。
 

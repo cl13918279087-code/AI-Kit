@@ -32,7 +32,7 @@ def _make_sample_docx(path):
     import docx
     d = docx.Document()
     d.add_paragraph("项目组成员如下：李思远、周慧敏、王根利负责需求梳理")
-    d.add_paragraph("客户经理张伟提交授信审批材料")
+    d.add_paragraph("客户经理陈邢張提交授信审批材料")
     d.add_paragraph("联系电话：13598010596")
     d.save(path)
 

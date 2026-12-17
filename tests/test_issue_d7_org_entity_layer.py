@@ -155,8 +155,8 @@ def test_whitelist_entity_in_sentence_no_mixed_state(whitelist_cfg):
 
 def test_whitelist_entity_masked_with_adjacent_name(whitelist_cfg):
     """白名单实体相邻的姓名仍须脱敏——占位符不得打断姓名边界。"""
-    out = _redact("林梅娥营运管理部钱媛")
-    assert "林梅娥" not in out, "前置人名漏脱: %r" % out
+    out = _redact("匡渠邳营运管理部钱媛")
+    assert "匡渠邳" not in out, "前置人名漏脱: %r" % out
     assert "钱媛" not in out, "后置人名漏脱: %r" % out
     assert "营运管理部" not in out, "白名单实体漏脱: %r" % out
 
@@ -253,7 +253,7 @@ def test_idempotent(whitelist_cfg):
 
 def test_no_sentinel_leak(whitelist_cfg):
     """私有区哨兵不得泄漏到最终文本。"""
-    out = _redact("林梅娥营运管理部钱媛")
+    out = _redact("匡渠邳营运管理部钱媛")
     for cp in ("\ue002", "\ue003", "\ue004", "\ue005"):
         assert cp not in out, "哨兵泄漏: %r" % out
 

@@ -247,11 +247,11 @@ def test_name_role_slot():
 
 
 def test_name_anchor_list():
-    """顿号/逗号名单锚点扩散：『核心成员：王健、李明』→ 两个姓名都遮盖"""
-    src = "核心成员：王健、李明"
+    """顿号/逗号名单锚点扩散：『核心成员：王郜徐、梁贲邬』→ 两个姓名都遮盖"""
+    src = "核心成员：王郜徐、梁贲邬"
     out = cr.apply_redactions(src)
-    assert "王健" not in out, f"名单锚点漏脱（王健）：{out!r}"
-    assert "李明" not in out, f"名单锚点漏脱（李明）：{out!r}"
+    assert "王郜徐" not in out, f"名单锚点漏脱（王郜徐）：{out!r}"
+    assert "梁贲邬" not in out, f"名单锚点漏脱（梁贲邬）：{out!r}"
     assert out.count("XXX") >= 2, f"应至少遮盖 2 个姓名：{out!r}"
     print(f"✅ name_anchor_list: {src!r} -> {out!r}")
 
@@ -348,12 +348,12 @@ def test_h4_xml_wellformed_no_attr_rewrite():
     #     仍由 N-C 区域层 / D16 精确层 / 上下文通道覆盖；
     #   · 真实文档金标召回实测 283/283 = 100%，无实际漏脱。
     #
-    # 现改用 D16 库内 3 字名「艾成军」——与本用例注释原意（「用3字姓名」）
+    # 现改用 D16 库内 3 字名「刘蒋」——与本用例注释原意（「用3字姓名」）
     # 一致；测试目的（XML 标签完整 + 姓名脱敏 + 手机号脱敏）完全不变。
-    xml2 = '<a:t>艾成军</a:t><a:t>联系电话13812345678</a:t>'
+    xml2 = '<a:t>刘蒋</a:t><a:t>联系电话13812345678</a:t>'
     out2 = cr.apply_redactions(xml2)
     assert "<a:t>" in out2 and "</a:t>" in out2, f"H4-2: XML 标签丢失：{out2!r}"
-    assert "艾成军" not in out2, f"H4-2: 姓名未脱敏：{out2!r}"
+    assert "刘蒋" not in out2, f"H4-2: 姓名未脱敏：{out2!r}"
     assert "13812345678" not in out2, f"H4-2: 手机号未脱敏：{out2!r}"
     print(f"✅ H4-2 XML run姓名: {xml2!r} -> {out2!r}")
 

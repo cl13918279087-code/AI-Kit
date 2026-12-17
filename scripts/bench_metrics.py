@@ -283,7 +283,7 @@ def _compute_metrics_uncached(root: Optional[str] = None,
     # 【幂等性的判定口径】只把「**已脱敏内容被改写**」算作幂等性违规：
     #   ① 占位符被合并/改写（"地XXX和XXX持" → "地XXXXXX持"）——有害，必须为 0；
     #   ② 占位符被还原成原文（"XXX" → "李四"）——有害（脱敏被撤销），必须为 0；
-    #   ③ 首轮**漏脱**的真名在二轮被补上（"李又菂" → "XXX"）——属召回问题，
+    #   ③ 首轮**漏脱**的真名在二轮被补上（"王贠储" → "XXX"）——属召回问题，
     #      不是幂等性违规，单独计入 second_pass_new_masks 供召回治理使用。
     sample = list(docs.values())[:5] or biz_corpus[:5]
     deterministic = True

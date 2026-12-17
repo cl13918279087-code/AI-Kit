@@ -451,12 +451,12 @@ def _detect_role_columns_in_ppt_table(tbl_xml: str) -> Tuple[List[int], int]:
 #             <a:tc hMerge="1"/> ×3
 #     子表头：<a:tc vMerge="1"/>×3 + <a:tc>运营</a:tc>
 #             <a:tc>风险</a:tc> <a:tc>市场</a:tc> <a:tc>技术</a:tc>
-#     数据行：<a:tc>数迁</a:tc> <a:tc>T-1日…</a:tc> <a:tc>李虎</a:tc>
+#     数据行：<a:tc>数迁</a:tc> <a:tc>T-1日…</a:tc> <a:tc>梁虞洑</a:tc>
 #             <a:tc gridSpan="3">自动化，CRS中提取</a:tc> …
 #
 #   若按**物理下标**对齐表头与数据，「捞数需求方（对接人）」这一列
-#   在数据行里是 4 个独立子列（谈叙 / 朱丽芸 / 邓君 / 陈瑜 / 胡璐 /
-#   董欣 …），物理下标与表头完全对不上 → 整片真名明文残留
+#   在数据行里是 4 个独立子列（赵邳暴 / 赵邬盖 / 洪晁 / 吴甄 / 胡璐 /
+#   朱侯 …），物理下标与表头完全对不上 → 整片真名明文残留
 #   （实测泄漏 18 处）。
 #
 # 处理方式
@@ -584,7 +584,7 @@ def _nc_ppt_table_model(tbl_xml: str) -> Optional[Dict]:
     for ri in range(min(3, len(rows))):
         cells = [c[2] for c in row_cells[ri] if c[2]]
         # 「值形态像姓名」的行不是表头 —— 否则行向结构里
-        # 「捞数执行人 | 数据提供方（对接人） | 戚亚亚 | 李虎」这一行
+        # 「捞数执行人 | 数据提供方（对接人） | 任卢季 | 梁虞洑」这一行
         # 会被误当表头（其第 2 格含人角色词），导致整行被跳过。
         name_ratio = _nc_row_name_ratio(cells)
         if name_ratio >= 0.5:
@@ -813,9 +813,9 @@ def _ppt_row_person_cells(row_cells: List[Tuple[int, int, str, bool]],
     背景（Issue #52，真实 PPT slide40/48 的「捞数工单要素」表）：
         该表是**行向**结构 —— 表头是「信息要素 / 填写要求 / 示例1 /
         示例2」，人名出现在**某一行**里：
-            r4: 捞数执行人 | 数据提供方（对接人） | 戚亚亚 | 李虎
+            r4: 捞数执行人 | 数据提供方（对接人） | 任卢季 | 梁虞洑
         首列的行标签「捞数执行人」声明了人角色，但列向判定完全不命中
-        → 戚亚亚 / 李虎 明文残留。
+        → 任卢季 / 梁虞洑 明文残留。
 
     口径（三重闸门）：
       1. 首列是**人角色**标签（`is_person_header`）；

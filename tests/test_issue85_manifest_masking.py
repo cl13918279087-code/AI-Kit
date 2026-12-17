@@ -32,8 +32,8 @@ import manifest as manifest_mod  # noqa: E402
 
 
 ID_NO = "110101199001011234"
-NAME = "李强"
-CONTEXT = "兹有李强持身份证110101199001011234办理业务"
+NAME = "李薄毛"
+CONTEXT = "兹有李薄毛持身份证110101199001011234办理业务"
 
 
 def _build():

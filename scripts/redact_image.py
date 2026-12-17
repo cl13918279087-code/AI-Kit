@@ -145,7 +145,7 @@ def _detect_name_spans_in_text(text: str) -> list:
         if valid:
             spans.append((surname_start, surname_start + 2, text[surname_start]))
 
-    # 模式4：顿号分隔名单（如"蔡元龙、张瑜"）
+    # 模式4：顿号分隔名单（如"蔡元龙、刘巩敖"）
     parts = _CELL_SEP_RE.split(text)
     pos = 0
     for part in parts:

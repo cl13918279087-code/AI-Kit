@@ -50,7 +50,7 @@ def docx_file():
     tmp = tempfile.mkdtemp(prefix="issue54_d1_")
     path = os.path.join(tmp, "sample.docx")
     doc = Document()
-    doc.add_paragraph("李强负责张三项目，联系电话13800138000。")
+    doc.add_paragraph("李薄毛负责张三项目，联系电话13800138000。")
     doc.add_paragraph("需求组张经理汇报进展")
     doc.save(path)
     yield path
@@ -115,7 +115,7 @@ def test_auto_gray_end_to_end_roundtrip(docx_file):
         decisions = [{"text": p["text"], "decision": "skip"}
                      for p in pending.get("pending", [])[:1]]
         if not decisions:
-            decisions = [{"text": "李强", "decision": "skip"}]
+            decisions = [{"text": "李薄毛", "decision": "skip"}]
         decisions_path = os.path.join(tmp, "decisions.json")
         with open(decisions_path, "w", encoding="utf-8") as f:
             json.dump(decisions, f, ensure_ascii=False)
@@ -150,7 +150,7 @@ def test_manifest_decisions_archived_and_readable(docx_file):
     try:
         out = os.path.join(tmp, "out.docx")
         counts = redact_all.redact_file(docx_file, out)
-        decisions = [{"text": "李强", "decision": "redact",
+        decisions = [{"text": "李薄毛", "decision": "redact",
                       "confidence": 0.9, "channel": "姓名规则", "source": "regex"}]
         path = redact_all.write_redaction_manifest(out, counts=counts,
                                                    decisions=decisions,
@@ -161,7 +161,7 @@ def test_manifest_decisions_archived_and_readable(docx_file):
         # Issue #85：默认 masked 档，裁决原文不得明文落盘，
         # 但须保留可审计字段（指纹 / 渠道 / 判定）。
         dec = data["decisions"][0]
-        assert dec["text"] != "李强", "清单默认档不得落明文原文"
+        assert dec["text"] != "李薄毛", "清单默认档不得落明文原文"
         assert "李" in dec["text"] and "*" in dec["text"]
         assert dec.get("text_sha256"), "缺原文指纹，审计无法关联"
         assert dec["channel"] == "姓名规则"
@@ -172,7 +172,7 @@ def test_manifest_decisions_archived_and_readable(docx_file):
         with open(md_path, encoding="utf-8") as f:
             md = f.read()
         assert "裁决记录" in md
-        assert "李强" not in md, "Markdown 报告回显裁决原文"
+        assert "李薄毛" not in md, "Markdown 报告回显裁决原文"
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -183,7 +183,7 @@ def test_manifest_full_level_explicit_keeps_plaintext(docx_file):
     try:
         out = os.path.join(tmp, "out.docx")
         counts = redact_all.redact_file(docx_file, out)
-        decisions = [{"text": "李强", "decision": "redact",
+        decisions = [{"text": "李薄毛", "decision": "redact",
                       "confidence": 0.9, "channel": "姓名规则", "source": "regex"}]
         path = redact_all.write_redaction_manifest(
             out, counts=counts, decisions=decisions,
@@ -191,7 +191,7 @@ def test_manifest_full_level_explicit_keeps_plaintext(docx_file):
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
         assert data["manifest_level"] == "full"
-        assert data["decisions"][0]["text"] == "李强"
+        assert data["decisions"][0]["text"] == "李薄毛"
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

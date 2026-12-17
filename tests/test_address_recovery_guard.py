@@ -20,11 +20,11 @@ test_address_recovery_guard.py - 地址回溯「恢复被截断姓名」段落�
     （地址通道的终态就是「XX路XX号」），而非被截断的姓名片段，此时绝不合并。
 
     **行政后缀（镇/村/县/区/市/省）刻意不纳入**——「XX镇」是中间态而非终态，
-    必须由本段合并回完整姓名，以保住「黄日镇 → XXX」既有修复场景。
+    必须由本段合并回完整姓名，以保住「张蒋 → XXX」既有修复场景。
 
 覆盖用例：
     1. 路型后缀不被误并（花园路39号 / 南京路100号）
-    2. 行政后缀恢复不被破坏（黄日镇 → XXX）
+    2. 行政后缀恢复不被破坏（张蒋 → XXX）
     3. 机构后缀守卫（R-⑱）不受影响（XX银行 不被合并）
     4. 长地址结构完整性（省/市/区/路/号 多级占位符并存）
     5. 通用语料误伤不退化（地址类语料零新增误伤）
@@ -74,15 +74,15 @@ def test_road_suffix_variants():
 # ---------------------------------------------------------------------------
 
 def test_admin_suffix_recovery_preserved():
-    """「XX镇」是中间态，必须仍被合并回完整姓名（黄日镇 → XXX）"""
-    out = cr.apply_redactions("黄日镇")
-    assert out == "XXX", f"行政后缀恢复被破坏：'黄日镇' -> {out!r}（期望 'XXX'）"
-    print(f"✅ admin_suffix_recovery_preserved: '黄日镇' -> {out!r}")
+    """「XX镇」是中间态，必须仍被合并回完整姓名（张蒋 → XXX）"""
+    out = cr.apply_redactions("张蒋")
+    assert out == "XXX", f"行政后缀恢复被破坏：'张蒋' -> {out!r}（期望 'XXX'）"
+    print(f"✅ admin_suffix_recovery_preserved: '张蒋' -> {out!r}")
 
 
 def test_admin_suffix_multi():
     """带上下文前缀的行政后缀同样应恢复为姓名"""
-    for src in ["联系人黄日镇", "负责人黄日镇"]:
+    for src in ["联系人张蒋", "负责人张蒋"]:
         out = cr.apply_redactions(src)
         assert "XX镇" not in out, f"行政后缀未恢复：{src!r} -> {out!r}"
         assert "XXX" in out, f"行政后缀恢复失败：{src!r} -> {out!r}"

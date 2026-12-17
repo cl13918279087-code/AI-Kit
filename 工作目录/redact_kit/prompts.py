@@ -37,7 +37,7 @@ ENTITY_EXTRACTION_SYSTEM_PROMPT = """你是一个专业的金融文档脱敏专�
 - "技术经理：XXX"
 - "客户经理：XXX"
 - 括号()、引号""、书名号《》内的人名
-- 注意：区分同名异物（如"张力方向"不是人名，"张力"是人名）
+- 注意：区分同名异物（如"李曾隋方向"不是人名，"李曾隋"是人名）
 
 ### 3. 日期（dates）
 识别所有日期格式：
@@ -98,8 +98,8 @@ FEWSHOT_EXAMPLES = """
 输入片段：
 "二〇二二年四月，示例丁银行在福州召开新核心建设项目启动会。
 示例乙银行总行信息技术部负责系统开发，福州分行和漳州分行参与首批演练。
-联系人：蔡昀煜  联系方式：18905012345
-总行支持人员：XXX/张力"
+联系人：蔡阚渠  联系方式：18905012345
+总行支持人员：XXX/李曾隋"
 
 预期输出：
 {
@@ -110,8 +110,8 @@ FEWSHOT_EXAMPLES = """
     {"text": "漳州分行", "replacement": "XX分行", "confidence": 0.90, "category": "bank_branch", "evidence": "上下文明确为分行名称"}
   ],
   "persons": [
-    {"text": "蔡昀煜", "replacement": "XXX", "confidence": 0.95, "category": "contact_person", "evidence": "出现在联系人字段"},
-    {"text": "张力", "replacement": "XXX", "confidence": 0.93, "category": "support_staff", "evidence": "出现在总行支持人员字段"}
+    {"text": "蔡阚渠", "replacement": "XXX", "confidence": 0.95, "category": "contact_person", "evidence": "出现在联系人字段"},
+    {"text": "李曾隋", "replacement": "XXX", "confidence": 0.93, "category": "support_staff", "evidence": "出现在总行支持人员字段"}
   ],
   "dates": [
     {"text": "二〇二二年四月", "replacement": "YYYY年MM月", "confidence": 0.99, "category": "date_month_only", "evidence": "明确日期"}
