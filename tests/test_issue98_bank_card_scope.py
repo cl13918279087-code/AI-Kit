@@ -257,3 +257,68 @@ def test_real_config_validates():
     cfg = config_loader.load_config()
     errs = config_loader.validate_config(cfg)
     assert not errs, f"配置校验失败：{errs}"
+
+
+# ---------------------------------------------------------------------------
+# ④ 进程内覆盖：让 coverage 能采到启用态分支
+# ---------------------------------------------------------------------------
+# 说明：②③ 的启用态探针刻意走子进程以隔离规则缓存，但 coverage 只统计
+# 主进程，导致 `_bank_card_sub` / 启用态 `active_redaction_labels` 在覆盖率
+# 报告里显示为未覆盖（尽管功能已被子进程用例验证）。下面用 in-process
+# 方式（备份并注入 _CONFIG_CACHE + reset_patterns）补采这些行，既守住
+# 覆盖率门槛，也让关键分支在主进程内被真实执行一遍。
+
+def _in_process_enabled(fn):
+    """在进程内以 enable_bank_card=true 执行 fn，结束恢复全部全局状态。"""
+    saved_cache = cr._CONFIG_CACHE
+    try:
+        cfg = json.loads(
+            open(os.path.join(_ROOT, "scripts", "config.json"),
+                 encoding="utf-8").read()
+        )
+        cfg["enable_bank_card"] = True
+        cr._CONFIG_CACHE = cfg
+        cr.reset_patterns()
+        return fn()
+    finally:
+        cr._CONFIG_CACHE = saved_cache
+        cr.reset_patterns()
+
+
+def test_inprocess_bank_card_sub_replaces_digits():
+    """进程内：关键词后卡号的数字段被替换为等长 X，前缀保留。"""
+    def probe():
+        return cr.apply_redactions("账号6222021234567890123")
+    out = _in_process_enabled(probe)
+    assert out.startswith("账号"), out
+    assert "6222021234567890123" not in out, out
+    assert "X" * 19 in out, out
+
+
+def test_inprocess_bank_card_sub_id_guard():
+    """进程内：卡号替换函数对 18 位身份证形态数字串原样返回（不遮盖）。
+
+    这里直接取 `_build_patterns()` 里注册的 callable 替换器调用，而不是走
+    `apply_redactions()`——因为通用身份证规则会先把 18 位数字串遮掉，
+    卡号替换器根本拿不到它，也就覆盖不到其防误伤分支。
+    """
+    def probe():
+        patterns = cr._build_patterns()
+        hits = [(pat, rep) for pat, rep in patterns
+                if "{16,19}" in pat.pattern and callable(rep)]
+        assert len(hits) == 1, f"应恰好注册 1 个卡号替换器，实为 {len(hits)}"
+        pat, rep = hits[0]
+        # 110101199003072345 → 区划110101 + 1990 03 07 + 2345，合法日期
+        m = pat.search("账号110101199003072345")
+        assert m, "卡号正则未匹配到该数字串"
+        return rep(m)
+    out = _in_process_enabled(probe)
+    assert out == "账号110101199003072345", "身份证形态数字被误当卡号遮盖"
+
+
+def test_inprocess_labels_enabled_branch():
+    """进程内：开关开启时 active_redaction_labels 追加 BANK_CARD 条目。"""
+    def probe():
+        return cr.active_redaction_labels()
+    labels = _in_process_enabled(probe)
+    assert labels.get("BANK_CARD") == "银行卡号", labels
