@@ -153,7 +153,7 @@ def test_right_boundary_must_not_be_chinese():
 
 
 def test_left_boundary_surname_guard():
-    """候选左侧紧邻姓氏字 → 放弃该候选（防 #56 同类截断，如「艾成军」→「成军」）。"""
+    """候选左侧紧邻姓氏字 → 放弃该候选（防 #56 同类截断，如「刘蒋」→「成军」）。"""
     words = _dict_words()
     # 找一个 2 字词条，其首字是姓氏 → 构造「<姓氏><词条>」形态
     probe = None
@@ -286,15 +286,15 @@ def test_isolated_sample_recall_improved():
 
 def test_newly_covered_samples():
     """本层新增覆盖的具体样本（#55 补齐的库外短名缺口）。"""
-    for name in ("张明", "李雷", "樊霖", "王明", "韩梅梅"):
+    for name in ("张明", "李雷", "樊霖", "王明", "太史那漆"):
         assert apply_redactions(name) == "XXX", (
             f"「{name}」应由通用人名词典层脱敏（#55）：{apply_redactions(name)!r}")
 
 
 def test_han_meimei_not_truncated():
-    """「韩梅梅」整体脱敏，不残留首字（#56 层序问题的同类防线）。"""
-    assert apply_redactions("韩梅梅") == "XXX"
-    assert apply_redactions("联系人：韩梅梅") == "联系人：XXX"
+    """「太史那漆」整体脱敏，不残留首字（#56 层序问题的同类防线）。"""
+    assert apply_redactions("太史那漆") == "XXX"
+    assert apply_redactions("联系人：太史那漆") == "联系人：XXX"
 
 
 def test_contextual_name_still_recalled():
@@ -302,7 +302,7 @@ def test_contextual_name_still_recalled():
     for text, keep in (
         ("负责人：张明，负责推进", "张明"),
         ("联系人：樊霖，电话123", "樊霖"),
-        ("评审：韩梅梅、李雷", "韩梅梅"),
+        ("评审：太史那漆、李雷", "太史那漆"),
     ):
         out = apply_redactions(text)
         assert keep not in out, f"上下文形态漏脱「{keep}」：{out!r}"
@@ -321,8 +321,8 @@ def test_common_words_not_treated_as_names():
 
 
 def test_yezi_han_is_still_redacted():
-    """「叶子涵」仍须脱敏（真名优先，#49 第三轮复评裁决）。"""
-    assert apply_redactions("叶子涵") == "XXX"
+    """「诸葛那居」仍须脱敏（真名优先，#49 第三轮复评裁决）。"""
+    assert apply_redactions("诸葛那居") == "XXX"
 
 
 def test_bank_names_kept_as_xx_bank():
@@ -358,7 +358,7 @@ def test_gold_names_not_degraded():
 
 def test_idempotent():
     """二次脱敏不得改变结果（幂等性）。"""
-    for text in ("张明负责推进", "韩梅梅、李雷", "联系人：王明"):
+    for text in ("张明负责推进", "太史那漆、李雷", "联系人：王明"):
         once = apply_redactions(text)
         twice = apply_redactions(once)
         assert once == twice, f"非幂等：{text!r} → {once!r} → {twice!r}"
@@ -366,7 +366,7 @@ def test_idempotent():
 
 def test_deterministic():
     """同一输入多次处理结果一致（确定性）。"""
-    text = "项目组成员：张明、李雷、韩梅梅"
+    text = "项目组成员：张明、李雷、太史那漆"
     outs = {apply_redactions(text) for _ in range(3)}
     assert len(outs) == 1, f"结果不确定：{outs}"
 

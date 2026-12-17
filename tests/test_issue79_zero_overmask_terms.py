@@ -36,7 +36,7 @@ from common_rules import apply_redactions  # noqa: E402
 # ---------------------------------------------------------------------------
 
 KEEP_CASES = [
-    ("改造13A128司法查控平台强峰营运管理部", "司法查控平台"),
+    ("改造13A128司法查控平台雷姬褚营运管理部", "司法查控平台"),
     ("原因：网点柜面系统中输入的交易信息（付方账户信息及交易金额等）", "付方账户信息"),
     ("成员：各业务部门总经理", "部门总经理"),
     ("投诉，平安银行将遵循提前告知、舆情监测、敏捷处理、加强引导、每日报告的五大原则",
@@ -148,17 +148,35 @@ def test_judicial_term_excluded_from_d16_exact_layer():
 
 
 def test_non_name_entries_configurable():
-    """排除集可配置——把「司法」从配置移除后，精确层应重新覆盖该条目。"""
-    import json as _json
+    """排除集可配置——把某条目从排除集移除后，精确层应重新覆盖它。
+
+    #96 合成化后 D16 库已整体替换为合成夹具，「司法」（系统名）不再存在于库中，
+    故改用一个确实在合成 D16 库里的名字做机制验证：
+    先把它登记进排除集（应被剔除），再移除登记（应恢复）。
+    """
     cfg = cr._load_config()
-    cfg = dict(cfg)
-    cfg["d16_non_name_entries"] = []
+    # 取一个确定在合成 D16 库里的 2 字名作夹具
+    probe = next((n for n in cfg["full_name_list"]
+                  if isinstance(n, str) and len(n) == 2), None)
+    assert probe, "合成 D16 库中找不到 2 字名夹具"
     old = cr._CONFIG_CACHE
     try:
-        cr._CONFIG_CACHE = cfg
+        # ① 登记进排除集 → 应从 D16 精确层剔除
+        cfg_excluded = dict(cfg)
+        cfg_excluded["d16_non_name_entries"] = list(
+            cfg.get("d16_non_name_entries") or []) + [probe]
+        cr._CONFIG_CACHE = cfg_excluded
         cr.reset_patterns()
-        assert "司法" in cr.get_full_name_set(), (
-            "配置移除后「司法」应重新进入 D16 精确层（部署方可恢复该姓名）")
+        assert probe not in cr.get_full_name_set(), (
+            f"「{probe}」已登记为排除项，仍留在 D16 精确层")
+        # ② 移除登记 → 应重新进入 D16 精确层
+        cfg_restored = dict(cfg)
+        cfg_restored["d16_non_name_entries"] = [
+            e for e in (cfg.get("d16_non_name_entries") or []) if e != probe]
+        cr._CONFIG_CACHE = cfg_restored
+        cr.reset_patterns()
+        assert probe in cr.get_full_name_set(), (
+            f"配置移除后「{probe}」应重新进入 D16 精确层（部署方可恢复该姓名）")
     finally:
         cr._CONFIG_CACHE = old
         cr.reset_patterns()

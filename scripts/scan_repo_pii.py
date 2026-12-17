@@ -56,6 +56,7 @@ Issue #88《公开仓库 config.json 保留真实目标机构名》指出：
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -118,7 +119,7 @@ _NAME_KEY_RE = re.compile(r"(?:^|_)(?:full_|extra_)?names?_(?:list|pool)$|full_n
 #   上述词表类数组仅 10%-37%。故把「姓氏开头比例」作为硬条件，
 #   可把误报从 15 处降到真实命中。
 _SURNAMES: str = (
-    "赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜"
+    "赵钱孙杨戈藏吴郑王冯陈褚卫蒋沈曾符朱秦尤许何吕施张孔曹严华金魏陶姜"
     "戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐"
     "费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄"
     "和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁"
@@ -145,6 +146,14 @@ _COMPOUND_SURNAMES: tuple[str, ...] = (
 # 与 Issue #93 的 ruff / mypy 增量门禁同一思路：存量问题登记、新增问题阻断。
 BASELINE_REL = "scripts/data/pii_baseline.json"
 
+# 内容指纹豁免表（Issue #96 收口）：登记**已知非 PII**、但形态上会触发名册检测
+# 的列表内容。与基线的区别：
+#   · 基线按 **(路径, 位置)** 豁免 —— 同一路径下换一批内容仍然放行（永久盲区）；
+#   · 本表按 **内容指纹** 豁免 —— 内容一变（哪怕只多塞一条真实姓名）指纹即失配，
+#     立刻恢复为名册命中并阻断。
+# 因此豁免的是「这份内容不是 PII」这一判断，不豁免该文件的其他检查。
+FINGERPRINT_EXEMPTIONS_REL = "scripts/data/pii_fingerprint_exemptions.json"
+
 # 公共人名词典（公开语料），用于计算重合率；缺失时退化为「不判定」。
 COMMON_DICT_REL = "scripts/data/common_name_dict.txt"
 
@@ -166,6 +175,79 @@ _SKIP_PREFIXES = (
 def _log(verbose: bool, msg: str) -> None:
     if verbose:
         print(msg)
+
+
+# ---------------------------------------------------------------------------
+# 内容指纹豁免（Issue #96 收口）
+# ---------------------------------------------------------------------------
+
+def roster_fingerprint(values: Sequence[str]) -> str:
+    """计算名册列表的**内容指纹**。
+
+    算法（与 `scripts/data/pii_fingerprint_exemptions.json` 登记口径一致）：
+    条目去空白 → 去重 → 按 Unicode 码位排序 → 用 U+0000 连接 → SHA-256。
+
+    选这个算法的原因：它对**顺序**不敏感（同名册换个排列顺序指纹不变），
+    但对**内容**极敏感（多塞一条即失配），正好满足「按内容豁免、不按路径豁免」。
+    """
+    uniq = sorted({str(v).strip() for v in values if isinstance(v, str)})
+    payload = "\x00".join(uniq).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+_EXEMPTION_CACHE: dict[str, dict[tuple[str, str], dict[str, Any]]] = {}
+
+
+def load_fingerprint_exemptions(repo: Path) -> dict[tuple[str, str], dict[str, Any]]:
+    """加载内容指纹豁免表，返回 {(路径, 位置): 条目} 映射。
+
+    表结构见 `scripts/data/pii_fingerprint_exemptions.json`：
+    每个 entry 含 `path` / `where` / `count` / `fingerprint` / `note`。
+    """
+    key = str(repo)
+    if key in _EXEMPTION_CACHE:
+        return _EXEMPTION_CACHE[key]
+    out: dict[tuple[str, str], dict[str, Any]] = {}
+    path = repo / FINGERPRINT_EXEMPTIONS_REL
+    if path.exists():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        entries = data.get("entries") if isinstance(data, dict) else None
+        for item in entries or []:
+            if not isinstance(item, dict):
+                continue
+            fp = str(item.get("fingerprint", "")).strip()
+            if not fp:
+                continue
+            out[(str(item.get("path", "")), str(item.get("where", "")))] = item
+    _EXEMPTION_CACHE[key] = out
+    return out
+
+
+def is_fingerprint_exempt(repo: Path, rel_path: str, where: str,
+                          values: Sequence[str]) -> dict[str, Any] | None:
+    """判断某处列表内容是否命中内容指纹豁免表。
+
+    命中返回对应 entry（含 `fingerprint` / `note`），未命中返回 None。
+    **只在指纹完全一致时**才豁免——内容有任何增删即失配并恢复阻断。
+    """
+    exemptions = load_fingerprint_exemptions(repo)
+    if not exemptions:
+        return None
+    entry = exemptions.get((rel_path, where))
+    if not entry:
+        return None
+    expected = str(entry.get("fingerprint", ""))
+    actual = roster_fingerprint(values)
+    if actual != expected:
+        return None
+    # 条数也对一下：指纹一致已足够，此处仅作额外的自检提示
+    expected_count = entry.get("count")
+    if isinstance(expected_count, int) and expected_count != len(values):
+        return None
+    return entry
 
 
 def _git_tracked_files(repo: Path) -> list[Path]:
@@ -420,8 +502,14 @@ def _walk_json_lists(node: Any, path: str = "$") -> Iterable[tuple[str, list[str
                 yield from _walk_json_lists(v, f"{path}[{i}]")
 
 
-def detect_rosters_in_json(text: str, common: set[str] | None) -> list[dict[str, Any]]:
-    """在 JSON 文本中检测名册形态的字符串数组。"""
+def detect_rosters_in_json(text: str, common: set[str] | None,
+                           repo: Path | None = None,
+                           rel_path: str = "") -> list[dict[str, Any]]:
+    """在 JSON 文本中检测名册形态的字符串数组。
+
+    若给出 `repo` 与 `rel_path`，命中内容指纹豁免表的内容会被跳过
+    （Issue #96 收口：按内容豁免，不按路径豁免）。
+    """
     try:
         data = json.loads(text)
     except (ValueError, TypeError):  # 非法 JSON 交由其他检查处理
@@ -433,17 +521,32 @@ def detect_rosters_in_json(text: str, common: set[str] | None) -> list[dict[str,
         finding = _judge_roster(key, values, common)
         if finding:
             finding["where"] = path
+            if repo is not None:
+                entry = is_fingerprint_exempt(repo, rel_path, path, values)
+                if entry is not None:
+                    finding["exempted"] = True
+                    finding["exempt_reason"] = "内容指纹命中豁免表"
+                    finding["exempt_note"] = str(entry.get("note", ""))[:200]
             findings.append(finding)
     return findings
 
 
-def detect_roster_in_text(text: str, common: set[str] | None) -> dict[str, Any] | None:
+def detect_roster_in_text(text: str, common: set[str] | None,
+                          repo: Path | None = None,
+                          rel_path: str = "") -> dict[str, Any] | None:
     """在纯文本（每行一个条目）中检测名册形态。"""
     lines = [ln.strip() for ln in text.splitlines()]
     values = [ln for ln in lines if ln and not ln.startswith("#")]
     if len(values) < _ROSTER_TXT_MIN_ENTRIES:
         return None
-    return _judge_roster("", values, common)
+    finding = _judge_roster("", values, common)
+    if finding and repo is not None:
+        entry = is_fingerprint_exempt(repo, rel_path, "$", values)
+        if entry is not None:
+            finding["exempted"] = True
+            finding["exempt_reason"] = "内容指纹命中豁免表"
+            finding["exempt_note"] = str(entry.get("note", ""))[:200]
+    return finding
 
 
 def check_name_rosters(repo: Path, files: Sequence[Path],
@@ -451,6 +554,7 @@ def check_name_rosters(repo: Path, files: Sequence[Path],
     """扫描仓库受控文件，返回所有名册命中（不打印名册内容）。"""
     common = _load_common_dict(repo)
     findings: list[dict[str, Any]] = []
+    exempt_count = 0
     for f in files:
         if f.suffix.lower() not in (".json", ".txt"):
             continue
@@ -462,15 +566,26 @@ def check_name_rosters(repo: Path, files: Sequence[Path],
         except ValueError:
             rel = str(f)
         if f.suffix.lower() == ".json":
-            for hit in detect_rosters_in_json(text, common):
+            for hit in detect_rosters_in_json(text, common, repo, rel):
+                if hit.pop("exempted", False):
+                    exempt_count += 1
+                    _log(verbose, f"  roster-exempted {rel} :: {hit.get('where')}")
+                    continue
                 hit["path"] = rel
                 findings.append(hit)
         else:
-            hit = detect_roster_in_text(text, common)
+            hit = detect_roster_in_text(text, common, repo, rel)
             if hit:
+                if hit.pop("exempted", False):
+                    exempt_count += 1
+                    _log(verbose, f"  roster-exempted {rel}")
+                    continue
                 hit["path"] = rel
                 findings.append(hit)
         _log(verbose, f"  roster-scanned {f}")
+    if exempt_count:
+        print(f"[info] 内容指纹豁免 {exempt_count} 处"
+              f"（豁免表：{FINGERPRINT_EXEMPTIONS_REL}）")
     return findings
 
 
@@ -521,12 +636,19 @@ def scan_package(zip_path: Path, verbose: bool = False) -> list[str]:
                 continue
             _log(verbose, f"  pkg-scanned {name}")
             if suffix == ".json":
-                for hit in detect_rosters_in_json(text, common):
+                for hit in detect_rosters_in_json(text, common, REPO_ROOT, name):
+                    if hit.pop("exempted", False):
+                        _log(verbose,
+                             f"  pkg-roster-exempted {name} :: {hit.get('where')}")
+                        continue
                     hit["path"] = f"{zip_path.name}:{name}"
                     problems.append(format_finding(hit))
             else:
-                hit = detect_roster_in_text(text, common)
+                hit = detect_roster_in_text(text, common, REPO_ROOT, name)
                 if hit:
+                    if hit.pop("exempted", False):
+                        _log(verbose, f"  pkg-roster-exempted {name}")
+                        continue
                     hit["path"] = f"{zip_path.name}:{name}"
                     problems.append(format_finding(hit))
     return problems

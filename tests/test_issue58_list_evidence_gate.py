@@ -44,7 +44,7 @@ CONFIG_PATH = os.path.join(REPO_ROOT, "scripts", "config.json")
 
 def test_l1_evidence_on_real_names():
     """真实姓名具备 L1 正向证据。"""
-    for w in ("孙海刚", "毛月珍", "朱丽琼", "李杰", "蔡昀煜", "阮秋鸣"):
+    for w in ("孙海刚", "毛月珍", "戴岂仵", "尹索姬", "蔡阚渠", "陈俞卞"):
         assert common_rules._has_name_evidence(w) is True, w
 
 
@@ -93,7 +93,7 @@ def test_real_name_list_redacted():
     """确为名单的行：仍然逐块脱敏（门控不得把召回一起关掉）。"""
     cases = [
         ("窦磊、王富生、王根利", "XXX、XXX、XXX"),
-        ("郑云、杨瑜", "XXX、XXX"),
+        ("戴侯呼、杨瑜", "XXX、XXX"),
     ]
     for src, want in cases:
         out = apply_redactions(src)

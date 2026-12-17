@@ -134,43 +134,46 @@ jobs:
           name: release-assets
           path: dist/
 
+      # --------------------------------------------------------------------
+      # Issue #99：Release 说明按**实际产物**生成，并在发布前做双向一致性校验
+      # --------------------------------------------------------------------
+      # 【为什么不能手写说明】
+      #   v1.6.1 的说明是手写固定文本，承诺了 5 类资产（含 GPG 分离签名
+      #   `doc-redact-*.zip.sig`），而实际产物只有 4 个 —— Secret
+      #   `RELEASE_GPG_PRIVATE_KEY` 未配置时签名步骤被条件跳过。
+      #   结果：按说明验收必然失败（校验命令引用了不存在的文件），
+      #   使用者也无法判断「到底该下哪几个文件」。
+      #
+      # 【本步骤怎么做】
+      #   ① --generate：按本次构建的真实产物生成 RELEASE_NOTES.md
+      #      （有 .sig 就写 .sig，没有就据实写「本次未产出签名」）；
+      #   ② --body：再做一次双向一致性校验 ——
+      #        说明承诺了产物没有的 → FAIL
+      #        产物有而说明没写   → FAIL
+      #        校验命令引用了不存在的文件 → FAIL
+      #      任一 FAIL 即中止发布。
+      - name: 生成并校验 Release 说明（Issue #99）
+        run: |
+          VER=$(python scripts/tools/read_version.py)
+          python scripts/verify_release_assets.py \
+            --dist dist \
+            --version "$VER" \
+            --generate dist/RELEASE_NOTES.md
+          python scripts/verify_release_assets.py \
+            --dist dist \
+            --body dist/RELEASE_NOTES.md
+
       - name: 创建 Release（附 .sig 与 SBOM）
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          # 说明由上一步按实际产物生成（Issue #99），不得回退到手写固定文本
+          body_path: dist/RELEASE_NOTES.md
           files: |
             dist/*.zip
             dist/*.zip.sha256
-            dist/*.zip.sig
             dist/*.sbom.json
             dist/*.manifest.json
-          body: |
-            ## doc-redact 发布包
-
-            | 文件 | 用途 |
-            |------|------|
-            | `doc-redact-*.zip` | 分发包本体 |
-            | `doc-redact-*.zip.sha256` | 传输完整性摘要 |
-            | `doc-redact-*.zip.sig` | GPG 分离签名（证明构建者身份） |
-            | `doc-redact-*.sbom.json` | CycloneDX 1.5 SBOM（依赖清单，供漏洞扫描） |
-            | `doc-redact-*.manifest.json` | 包清单（含依赖锁定摘要与构建环境） |
-
-            ### 内网装载前必做校验
-
-            ```bash
-            python scripts/verify_release.py \
-              --package doc-redact-*.zip \
-              --sha256 doc-redact-*.zip.sha256 \
-              --sig doc-redact-*.zip.sig \
-              --public-key release-public.asc \
-              --sbom doc-redact-*.sbom.json \
-              --lock requirements.lock.txt
-            ```
-
-            校验不通过（退出码非 0）**禁止装载**。
-
-            ### 依赖安装（强制哈希）
-
-            ```bash
-            pip install --require-hashes -r requirements.lock.txt
-            ```
+            # .sig 是条件性产物：仅在配置了 RELEASE_GPG_PRIVATE_KEY 时存在。
+            # 写成显式路径而非通配，避免文件不存在时 glob 静默匹配失败。
+            dist/*.zip.sig

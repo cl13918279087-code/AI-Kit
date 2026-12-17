@@ -175,8 +175,8 @@ def test_anchor_common_word_not_masked(default_cfg):
 
 def test_anchor_real_name_still_masked(default_cfg):
     """D-14 不得回退真名召回：锚点后的真名仍须脱敏。"""
-    out = _redact("各条线负责人林梅娥跟踪")
-    assert "林梅娥" not in out, "锚点后真名漏脱: %r" % out
+    out = _redact("各条线负责人匡渠邳跟踪")
+    assert "匡渠邳" not in out, "锚点后真名漏脱: %r" % out
     assert "负责人" in out, "锚点词被误伤: %r" % out
 
 
@@ -195,7 +195,7 @@ def test_guard_words_not_masked(default_cfg):
 
 def test_no_sentinel_leak(default_cfg):
     """私有区哨兵不得泄漏到最终文本。"""
-    out = _redact("林梅娥营运管理部钱媛")
+    out = _redact("匡渠邳营运管理部钱媛")
     for cp in ("\ue002", "\ue003", "\ue004", "\ue005"):
         assert cp not in out, "哨兵泄漏: %r" % out
 

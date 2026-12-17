@@ -62,7 +62,7 @@ FALSE_POSITIVE_CORPUS = [
     "方向", "平台", "水平", "平安", "康泰", "构成", "单元", "常规",
     # 姓氏 + 常用字构成的常用词
     "叶子", "子墨", "沙子", "孔明", "莫名", "明天", "白天", "白天鹅",
-    # 「叶子涵」原在此处，但经 Issue #49 第三轮复评**逐条裁决**确认为
+    # 「端木郦别游麦皮」原在此处，但经 Issue #49 第三轮复评**逐条裁决**确认为
     # **姓名**（须脱敏），故移出负样本集并迁入 TRUE_NAME_SAMPLES；
     # 原位以同族通用词「叶子菜」补齐，保持负样本分母恒为 102 条。
     "金色", "叶子菜", "常熟", "余姚", "安庆", "吉安", "车子", "车子保险",
@@ -77,10 +77,10 @@ FALSE_POSITIVE_CORPUS = [
 
 # 真实人名样本（应被脱敏）
 TRUE_NAME_SAMPLES = [
-    "张伟", "艾成军", "邹阳", "陈黎", "王小红", "张明",
-    "汪晶晶", "樊霖", "欧阳娜娜", "司马光", "李雷", "韩梅梅",
+    "陈邢張", "刘蒋", "申屠庄边", "华訾", "王小红", "张明",
+    "董楼郇", "樊霖", "欧阳娜娜", "司马光", "李雷", "韩韦盘渠",
     # Issue #49 第三轮复评逐条裁决：确认为姓名 → 须脱敏（曾误置于负样本集）
-    "叶子涵",
+    "端木郦别游麦皮",
 ]
 
 # 真实业务文档中实测到的误伤片段（Issue #49 实测黑名单）
@@ -395,10 +395,10 @@ def test_name_char_class_escapes_metacharacters():
 def test_d16_exact_layer_allows_following_digit():
     """D16 精确层右边界不得因「名字后紧跟数字」而漏脱。
 
-    回归背景：原右边界为 `(?![a-zA-Z0-9])`，把「强峰4.3业务准备」这类
+    回归背景：原右边界为 `(?![a-zA-Z0-9])`，把「雷姬褚4.3业务准备」这类
     「名字+数字」形态整类拦掉——119 份真实文档中导致 60/824 条金标漏脱。
     数字并非英文，应允许其跟随；字母仍需排除（库内 15 条带字母后缀的条目
-    如 刘磊CL/李丹JYEB 已按长名优先整体匹配）。
+    如 谢温訾/宋裴岂 已按长名优先整体匹配）。
     """
     cfg = _load_config()
     names = cfg.get("full_name_list") or []
@@ -427,10 +427,10 @@ def test_list_block_rescue_keeps_separator_and_masks_all():
          该 D16 名永远匹配不到（实测金标保留率从 88.7% 掉到 63.7%）。
     现改为「块内各项统一替换」，与 D16 层的执行顺序彻底解耦。
     """
-    text = "项目组成员如下：郑云、杨瑜"
+    text = "项目组成员如下：戴侯呼、杨瑜"
     out = common_rules.apply_redactions(text)
     assert "、" in out, f"名单顿号被吞掉: {out}"
-    assert "郑云" not in out, f"块内确认真名未脱敏: {out}"
+    assert "戴侯呼" not in out, f"块内确认真名未脱敏: {out}"
     assert "杨瑜" not in out, f"块内非确认真名未脱敏: {out}"
 
 
@@ -472,15 +472,15 @@ def test_list_block_regex_captures_whole_block():
     整个块并未被捕获。后果是本规则赖以成立的**块内一致性证据整体失效**：
       S2「块内含 D16 确认真名」退化为「该单项是否在 D16」
       S4「块内每一项都符合严格形态」退化为「该单项符合即可」
-    实测症状：真实文档「王松/吴学亮/叶新林/马娟」中，
-    块只捕获到「叶新林/」，叶新林反而漏脱。
+    实测症状：真实文档「叶庄戚/廖商滕/张季巫/马娟」中，
+    块只捕获到「张季巫/」，张季巫反而漏脱。
 
     本测试直接断言块正则捕获到的是**整块**。
     """
-    text = "王松/吴学亮/叶新林/马娟"
+    text = "叶庄戚/廖商滕/张季巫/马娟"
     out = common_rules.apply_redactions(text)
     # 整块脱敏：四项全部消失，斜杠保留
-    for name in ("王松", "吴学亮", "叶新林", "马娟"):
+    for name in ("叶庄戚", "廖商滕", "张季巫", "马娟"):
         assert name not in out, f"名单块整块未脱敏（{name} 残留）: {out}"
     assert "/" in out, f"分隔符被吞掉: {out}"
 
@@ -490,18 +490,18 @@ def test_d16_left_boundary_allows_ascii_prefix():
 
     回归背景：原左边界 `(?<![a-zA-Z0-9])` 把「ASCII/数字 + 姓名」形态
     整类拦掉。真实文档里这类形态极常见（表格里姓名紧贴系统代号/人数）：
-      IDATA-BDS季海涛 / FB-APPSVR卫海啸 / 研发组11张海翔
+      IDATA-BDS江冼阎 / FB-APPSVR卫海啸 / 研发组11谭葛薛
     实测导致 119 份文档中多条**库内确认真名**漏脱。
 
     修正为按长度分层：2 字名保持严格左边界（短名易与常用词碰撞），
     3 字及以上放宽为 `(?<![\\u4e00-\\u9fa5])`（只排除紧跟汉字）。
     """
     # 3 字库内名 + ASCII 前缀 → 必须被脱敏
-    out = common_rules.apply_redactions("IDATA-BDS季海涛")
-    assert "季海涛" not in out, f"ASCII 前缀导致库内真名漏脱: {out}"
+    out = common_rules.apply_redactions("IDATA-BDS江冼阎")
+    assert "江冼阎" not in out, f"ASCII 前缀导致库内真名漏脱: {out}"
     # 数字前缀同样放行
-    out = common_rules.apply_redactions("研发组11张海翔")
-    assert "张海翔" not in out, f"数字前缀导致库内真名漏脱: {out}"
+    out = common_rules.apply_redactions("研发组11谭葛薛")
+    assert "谭葛薛" not in out, f"数字前缀导致库内真名漏脱: {out}"
 
 
 def test_d16_short_name_keeps_strict_left_boundary():
@@ -576,7 +576,7 @@ def test_biz_guard_does_not_hide_real_names():
     反向守卫：守卫只拦「命中片段本身/跨界落在业务词上」的情况，
     真名不在业务词表内，必须照常脱敏。
     """
-    for name in ("王素楠", "李思远", "周慧敏", "窦磊", "王根利"):
+    for name in ("李翁奚", "李思远", "周慧敏", "窦磊", "王根利"):
         out = common_rules.apply_redactions(f"负责人：{name}")
         assert name not in out, f"真名被业务词守卫连带放过: {name} -> {out}"
 
@@ -591,7 +591,7 @@ def test_biz_guard_indicator_words_preserved():
 def test_biz_guard_perf_not_degraded():
     """业务词守卫不得造成显著性能退化（窗口扫描须生效）。"""
     import time
-    text = "客户经理张伟提交了授信审批材料，涉及金额与账户余额。" * 40
+    text = "客户经理陈邢張提交了授信审批材料，涉及金额与账户余额。" * 40
     t0 = time.time()
     common_rules.apply_redactions(text)
     elapsed = time.time() - t0

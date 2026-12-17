@@ -1,36 +1,6 @@
 {
-  "_comment": "名册检测存量基线（Issue #96/#97）。用途：与 Issue #93 的 ruff/mypy 增量门禁同构——存量问题登记、新增问题阻断。发布流水线与分发包扫描一律使用 --strict，不读本文件。每个条目都必须在名册外置（#96 第 4 项）完成后删除。",
+  "_comment": "名册检测存量基线（Issue #96/#97）。用途：与 Issue #93 的 ruff/mypy 增量门禁同构——存量问题登记、新增问题阻断。发布流水线与分发包扫描一律使用 --strict，不读本文件。",
+  "_cleared": "Issue #96 仓库侧收口完成（真实名册 → 合成夹具）后，本表已清空。原因是**按路径豁免是永久盲区**：只要 (路径, 位置) 登记在表里，将来任何人把真名塞进同一路径都能过门禁。合成夹具的豁免改由内容指纹表 `scripts/data/pii_fingerprint_exemptions.json` 承担——内容一变指纹即失配，立刻恢复阻断。",
   "_schema": 1,
-  "entries": [
-    {
-      "path": "scripts/config.json",
-      "where": "$.full_name_list",
-      "count": 7399,
-      "note": "客户文档采集的真实姓名，待外置到 full_name_list_file + 部署侧注入后删除本条"
-    },
-    {
-      "path": "scripts/config.json",
-      "where": "$.name_rare_char_layer.veto_words",
-      "count": 126,
-      "note": "生僻字否决名单，条目为真实姓名，同属 PII，待随名册一并外置"
-    },
-    {
-      "path": "scripts/rules/name.json",
-      "where": "$.full_name_list",
-      "count": 7399,
-      "note": "config 拆分产物（Issue #92），与 scripts/config.json 同源"
-    },
-    {
-      "path": "scripts/rules/name.json",
-      "where": "$.name_rare_char_layer.veto_words",
-      "count": 126,
-      "note": "config 拆分产物，与 scripts/config.json 同源"
-    },
-    {
-      "path": "tests/benchmark/gold_names.json",
-      "where": "$.平安信用卡A+项目-投产整体方案v0.4-20201019.pptx",
-      "count": 188,
-      "note": "金标注人名，来自真实语料；需改造为合成标注或移出公开仓库"
-    }
-  ]
+  "entries": []
 }

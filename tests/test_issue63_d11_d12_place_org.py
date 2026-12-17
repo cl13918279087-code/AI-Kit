@@ -96,7 +96,7 @@ def test_bank_chain_keeps_place_name():
 
 def test_place_word_in_name_form_defers_to_name_channel():
     # 「姓 + 词典词」构成姓名时，本通道必须让位给姓名通道（否则真名丢失）
-    out = apply_redactions("负责人：龚旭辉")
+    out = apply_redactions("负责人：周索")
     assert out == "负责人：XXX", out
 
 
@@ -256,7 +256,7 @@ def test_named_branch_with_geo_prefix_still_masked():
 def test_named_branch_in_list_marker_domain_masked():
     """清单标记域（参演机构/演练网点）内的机构名一并遮蔽。"""
     out = apply_redactions(
-        "序号参演机构分行（直属行）对口支持人员2台江支行、宁德分行张梅3鼓楼支行")
+        "序号参演机构分行（直属行）对口支持人员2台江支行、宁德分行周支史3鼓楼支行")
     assert "台江支行" not in out and "鼓楼支行" not in out, out
     assert "XX支行" in out, out
 

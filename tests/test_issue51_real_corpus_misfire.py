@@ -138,7 +138,7 @@ def test_placeholder_name_redacted(text, name):
 LONGER_NAME_CASES = [
     ("张三丰负责系统建设", "张三丰"),
     ("李四明负责系统建设", "李四明"),
-    ("王建设负责系统建设", "王建设"),
+    ("黎涂阮负责系统建设", "黎涂阮"),
 ]
 
 

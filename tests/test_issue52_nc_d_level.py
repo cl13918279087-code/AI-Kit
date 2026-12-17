@@ -78,7 +78,7 @@ def test_d_level_covers_rare_names():
     """D 级：同列有强证据时，稀有字真名应被补位遮盖"""
     nrd.set_nc_doc_gram(nrd.build_nc_doc_gram(
         ["姓名列", "陈鲲", "吴县波", "成新华", "官民", "陈沈麟",
-         "桂宾", "叶助茂", "候睿", "华盛", "李虎", "王芳"]))
+         "桂宾", "叶助茂", "候睿", "华盛", "梁虞洑", "吕虞郎"]))
     try:
         # 同列 A/C 级确认率 ≥ 0.5（D2 闸门）
         for name in D_RARE_NAMES:
@@ -96,7 +96,7 @@ def test_d_level_covers_rare_names():
 def test_d_level_no_biz_harm():
     """D 级：业务词零误伤（同一列上下文下也不得被遮）"""
     nrd.set_nc_doc_gram(nrd.build_nc_doc_gram(
-        ["姓名列", "陈鲲", "李虎", "王芳"] + D_BIZ_WORDS))
+        ["姓名列", "陈鲲", "梁虞洑", "吕虞郎"] + D_BIZ_WORDS))
     try:
         for word in D_BIZ_WORDS:
             out = nrd.name_cell_spans(word, allow_extra_surnames=True,
@@ -123,7 +123,7 @@ def test_d_level_requires_doc_gram():
 def test_half_mask_fix():
     """A 级只命中前 2 字时（吴佳翌 → 吴佳），应补足为整名遮盖"""
     nrd.set_nc_doc_gram(nrd.build_nc_doc_gram(
-        ["姓名列", "吴佳翌", "董美岑", "洪云霓", "李虎"]))
+        ["姓名列", "吴佳翌", "董美岑", "洪云霓", "梁虞洑"]))
     try:
         for name in ("吴佳翌", "董美岑", "洪云霓"):
             out = nrd.name_cell_spans(name, allow_extra_surnames=True,
@@ -164,7 +164,7 @@ def test_ppt_gridspan_columns():
                 <a:tc gridSpan="4">捞数需求方（对接人）</a:tc>
                 <a:tc hMerge="1"/>×3
         子表头  <a:tc vMerge="1"/>×3 + 运营/风险/市场/技术
-        数据行  … 谈叙 / 朱丽芸 / 邓君 / 陈瑜 / 胡璐 / 董欣 …
+        数据行  … 赵邳暴 / 赵邬盖 / 洪晁 / 吴甄 / 胡璐 / 朱侯 …
     """
     rows = [
         _tr([_tc("捞数阶段", ' rowSpan="2"'), _tc("投产阶段", ' rowSpan="2"'),
@@ -175,15 +175,15 @@ def test_ppt_gridspan_columns():
         _tr([_tc("", ' vMerge="1"'), _tc("", ' vMerge="1"'),
              _tc("", ' vMerge="1"'),
              _tc("运营"), _tc("风险"), _tc("市场"), _tc("技术")]),
-        _tr([_tc("数迁"), _tc("T-1日"), _tc("李虎"),
+        _tr([_tc("数迁"), _tc("T-1日"), _tc("梁虞洑"),
              _tc("自动化，CRS中提取", ' gridSpan="3"'),
              _tc("", ' hMerge="1"'), _tc("", ' hMerge="1"'), _tc("--")]),
-        _tr([_tc("批前关键案例"), _tc("T日"), _tc("戚亚亚"),
-             _tc("--"), _tc("谈叙"), _tc("--"), _tc("--")]),
-        _tr([_tc("首批后验证"), _tc("T+1日"), _tc("李虎"),
-             _tc("陈瑜"), _tc("谈叙"), _tc("朱丽芸"), _tc("--")]),
-        _tr([_tc("正式营业"), _tc("T+1日"), _tc("李虎"),
-             _tc("胡璐"), _tc("董欣"), _tc("--"), _tc("--")]),
+        _tr([_tc("批前关键案例"), _tc("T日"), _tc("任卢季"),
+             _tc("--"), _tc("赵邳暴"), _tc("--"), _tc("--")]),
+        _tr([_tc("首批后验证"), _tc("T+1日"), _tc("梁虞洑"),
+             _tc("吴甄"), _tc("赵邳暴"), _tc("赵邬盖"), _tc("--")]),
+        _tr([_tc("正式营业"), _tc("T+1日"), _tc("梁虞洑"),
+             _tc("胡璐"), _tc("朱侯"), _tc("--"), _tc("--")]),
     ]
     tbl = _tbl(7, rows)
 
@@ -198,7 +198,7 @@ def test_ppt_gridspan_columns():
     new_xml, n = trd._apply_nc_name_columns_ppt(tbl)
     assert n > 0, "应有脱敏产出"
     text = "".join("".join(row) for row in _cells_texts(new_xml))
-    for name in ("李虎", "戚亚亚", "谈叙", "朱丽芸", "陈瑜", "胡璐", "董欣"):
+    for name in ("梁虞洑", "任卢季", "赵邳暴", "赵邬盖", "吴甄", "胡璐", "朱侯"):
         assert name not in text, f"「{name}」应被遮盖（列错位漏脱）"
     assert "自动化，CRS中提取" in text, "业务文本不应被误遮"
     print("✅ PPT gridSpan 列展开测试通过")
@@ -209,10 +209,10 @@ def test_ppt_name_only_column():
     rows = [
         _tr([_tc("报送单位"), _tc("报送内容"), _tc("业务所属"),
              _tc("报送前是否人工检核")]),
-        _tr([_tc("人行"), _tc("个人结算账户信息"), _tc("陈柯"), _tc("是")]),
-        _tr([_tc("外管局"), _tc("境外交易信息报送"), _tc("胡璐"), _tc("是")]),
-        _tr([_tc("人行"), _tc("人行报送"), _tc("唐雨晨"), _tc("是")]),
-        _tr([_tc("外管局"), _tc("监管集中报送平台"), _tc("董欣"), _tc("是")]),
+        _tr([_tc("人行"), _tc("个人结算账户信息"), _tc("张明"), _tc("是")]),
+        _tr([_tc("外管局"), _tc("境外交易信息报送"), _tc("李雷"), _tc("是")]),
+        _tr([_tc("人行"), _tc("人行报送"), _tc("王明"), _tc("是")]),
+        _tr([_tc("外管局"), _tc("监管集中报送平台"), _tc("任立"), _tc("是")]),
     ]
     tbl = _tbl(4, rows)
     model = trd._nc_ppt_table_model(tbl)
@@ -222,7 +222,7 @@ def test_ppt_name_only_column():
     new_xml, n = trd._apply_nc_name_columns_ppt(tbl)
     assert n > 0, "应有脱敏产出"
     text = "".join("".join(row) for row in _cells_texts(new_xml))
-    for name in ("陈柯", "胡璐", "唐雨晨", "董欣"):
+    for name in ("张明", "李雷", "王明", "任立"):
         assert name not in text, f"「{name}」应被遮盖"
     assert "人行报送" in text, "业务文本不应被误遮"
     print("✅ PPT 全员姓名列测试通过")
@@ -234,13 +234,13 @@ def test_ppt_row_person_cells():
         _tr([_tc("信息要素"), _tc("填写要求"), _tc("示例1"), _tc("示例2")]),
         _tr([_tc("工单标题"), _tc("简述"), _tc("内部试营业"), _tc("生产监控")]),
         _tr([_tc("捞数执行人"), _tc("数据提供方（对接人）"),
-             _tc("戚亚亚"), _tc("李虎")]),
+             _tc("徐维"), _tc("王明")]),
     ]
     tbl = _tbl(4, rows)
     new_xml, n = trd._apply_nc_name_columns_ppt(tbl)
     assert n >= 2, f"应有 2 处脱敏，实得 {n}"
     text = "".join("".join(row) for row in _cells_texts(new_xml))
-    assert "戚亚亚" not in text and "李虎" not in text, "行内姓名应被遮盖"
+    assert "徐维" not in text and "王明" not in text, "行内姓名应被遮盖"
     assert "数据提供方（对接人）" in text, "角色标签不应被吃掉"
     print("✅ PPT 行标签人角色通道测试通过")
 

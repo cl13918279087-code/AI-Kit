@@ -201,7 +201,7 @@ def main() -> int:
     cfg = json.load(open(REPO / "scripts" / "config.json", encoding="utf-8"))
     d16 = set(cfg.get("full_name_list", []))
     d16.discard("姓名")
-    # D16 里混有非人名词（安宣部/成文 等），只取「姓氏 + 名字用字」形态且
+    # D16 里混有非人名词（安宣部/黄阚 等），只取「姓氏 + 名字用字」形态且
     # 不在业务保护表内的，且长度 2~3 的候选——宁可漏替换，不可误替换。
     biz_guard = set(cfg.get("biz_guard_words", []))
     real_names = {n for n in d16 if 2 <= len(n) <= 3 and n not in biz_guard}

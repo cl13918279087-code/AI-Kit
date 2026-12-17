@@ -69,14 +69,14 @@ def _fake_config(overrides: dict = None):
     因为 _PATTERNS / SURNAME_SET 等是惰性单例，只在首次 _load_config() 时构建。
     """
     defaults = {
-        "surname_pool": "赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜"
+        "surname_pool": "赵钱孙杨戈藏吴郑王冯陈褚卫蒋沈曾符朱秦尤许何吕施张孔曹严华金魏陶姜"
                         "戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐"
                         "费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄"
                         "和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜"
                         "阮蓝闵席季麻强贾路娄危江童颜郭梅盛林刁钟徐骆高夏蔡田樊胡凌霍虞万支"
                         "柯昝管卢莫经房裘缪干解应宗丁宣邓单洪包诸左石崔吉钮龚林门龙段郑孔牛"
                         "童浦施零厉刘",
-        "name_pool": ("伟强志建华文静宇轩浩然俊杰明辉晨曦鹏飞洪红霞丽娟秀英敏芳兰婷玉军平立业德永海波涛"
+        "name_pool": ("伟强志建华文静宇轩浩然俊杰宋虞褚晨曦鹏飞洪红霞丽娟秀英敏芳兰婷玉军平立业德永海波涛"
                       "清北胜利福生财腾广坤传王泓郭艳林微陈卓怡君佩瑶心如梦雨萱晓思彤欣涵晖润峰山宏翠"
                       "冰勃项韬鑫昊毅春为斌少凡梅娥昀铄智诗标芸仁铭侃楷肇乐曹潘李张欧詹郑丁周娜萍燕雅雯"
                       "菲彩佳倩洁慧琳芬蓉澜蕊黛媛娇璐豪超刚勇磊龙荣逸朗天行健自不息东宁瑀"),
@@ -190,7 +190,7 @@ class TestAgentDecisions:
         decisions = [
             {"text": "张明", "decision": "skip"},
             {"text": "黎明", "decision": "redact"},
-            {"text": "王芳", "decision": "skip"},
+            {"text": "吕虞郎", "decision": "skip"},
         ]
         fd, path = tempfile.mkstemp(suffix=".json")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -199,7 +199,7 @@ class TestAgentDecisions:
         result = common_rules.load_agent_decisions(path)
         os.unlink(path)
 
-        assert result == {"张明": "skip", "黎明": "redact", "王芳": "skip"}
+        assert result == {"张明": "skip", "黎明": "redact", "吕虞郎": "skip"}
 
     def test_load_nonexistent_file(self):
         result = common_rules.load_agent_decisions("/nonexistent/path/decisions.json")
@@ -328,7 +328,7 @@ class TestNameReplacement:
         三字姓名（单姓+二字名）应被替换。
 
         实际行为：名字池中"国"不在 name_pool（仅含常用名用字），
-        姓名正则匹配「姓氏+名字池字1-3」，"王建国" 中 "建" 在名字池但 "国"
+        姓名正则匹配「姓氏+名字池字1-3」，"盖何阚" 中 "建" 在名字池但 "国"
         不在，导致正则只匹配到 "王建"（span 0:2）。后续 "国同志" 中的
         "国" 因是姓氏字、"同" 不在名字池，规则不再命中。
 
@@ -337,13 +337,13 @@ class TestNameReplacement:
         """
         # 用包含"国"的名字池验证正则逻辑正确性
         cfg_name_pool_with_guo = (
-            "伟强志建华文静宇轩浩然俊杰明辉晨曦鹏飞洪红霞丽娟秀英敏芳兰婷玉军平立业德永海波涛"
+            "伟强志建华文静宇轩浩然俊杰宋虞褚晨曦鹏飞洪红霞丽娟秀英敏芳兰婷玉军平立业德永海波涛"
             "清北胜利福生财腾广坤传王泓郭艳林微陈卓怡君佩瑶心如梦雨萱晓思彤欣涵晖润峰山宏翠"
             "冰勃项韬鑫昊毅春为斌少凡梅娥昀铄智诗标芸仁铭侃楷肇乐曹潘李张欧詹郑丁周娜萍燕雅雯"
             "菲彩佳倩洁慧琳芬蓉澜蕊黛媛娇璐豪超刚勇磊龙荣逸朗天行健自不息东宁瑀国"
         )
         _fake_config({"name_pool": cfg_name_pool_with_guo})
-        assert_redact("王建国同志", "XXX同志", "含'国'的名字池下三字姓名未替换")
+        assert_redact("盖何阚同志", "XXX同志", "含'国'的名字池下三字姓名未替换")
 
     def test_name_with_colon(self):
         """全角冒号后姓名应被替换（Rule C）。"""
@@ -351,8 +351,8 @@ class TestNameReplacement:
 
     def test_name_with_context_verb(self):
         """介词/动词后姓名应被替换（Rule D/E）。"""
-        assert_redact("由李华负责", "由XXX负责", "由字后姓名未替换")
-        assert_redact("为王芳安排", "为XXX安排", "为字后姓名未替换")
+        assert_redact("由曹练滕负责", "由XXX负责", "由字后姓名未替换")
+        assert_redact("为吕虞郎安排", "为XXX安排", "为字后姓名未替换")
 
     def test_excluded_word_not_replaced(self):
         """排除词（如"说明书"）不应被替换。"""
@@ -845,7 +845,7 @@ class TestIntegration:
     def setup_method(self):
         _fake_config({
             "bank_names": ["示例甲银行", "示例乙银行", "示例丙银行"],
-            "surname_pool": "赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜"
+            "surname_pool": "赵钱孙杨戈藏吴郑王冯陈褚卫蒋沈曾符朱秦尤许何吕施张孔曹严华金魏陶姜"
                             "戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐"
                             "费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄"
                             "和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜"
@@ -857,7 +857,7 @@ class TestIntegration:
     def test_financial_doc_sample(self):
         """模拟金融文档片段的综合脱敏。"""
         text = (
-            "示例甲银行总行支持人员张明，联系人李华，手机13812345678，"
+            "示例甲银行总行支持人员张明，联系人曹练滕，手机13812345678，"
             "电话0371-85519208，邮箱zhangming@zzbank.com，"
             "项目编号2022-004，日期2022/04/08至2022/04/10，"
             "地址：福建省福州市鼓楼区湖东街道恒力大厦，"
@@ -873,7 +873,7 @@ class TestIntegration:
         assert "XXXXX@XXXXX" in result, "邮箱未脱敏"
         # 银行名
         assert "XX银行" in result, "银行名未脱敏"
-        # 姓名（张明、李华）
+        # 姓名（张明、曹练滕）
         assert "XXX" in result, "姓名未脱敏"
         # 日期范围
         assert "YYYY/MM/DD" in result, "日期未脱敏"

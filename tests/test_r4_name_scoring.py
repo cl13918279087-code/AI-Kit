@@ -41,13 +41,13 @@ def test_name_commonality():
     # 赵六：赵(姓)+六(不在 name_pool) → 0/1 = 0.0
 
     # 测试名字池字符
-    text2 = "张伟李强王明赵华"
+    text2 = "陈邢張李薄毛王明黄阚师"
     # 伟/强/明/华 在 name_pool 中
-    score1 = _compute_name_commonality(text2, 0, 2)  # 张伟
-    score2 = _compute_name_commonality(text2, 2, 4)  # 李强
-    assert score1 > 0, "张伟的名字'伟'应在 name_pool 中"
-    assert score2 > 0, "李强的名字'强'应在 name_pool 中"
-    print(f"✅ name_commonality 测试通过（张伟={score1}, 李强={score2}）")
+    score1 = _compute_name_commonality(text2, 0, 2)  # 陈邢張
+    score2 = _compute_name_commonality(text2, 2, 4)  # 李薄毛
+    assert score1 > 0, "陈邢張的名字'伟'应在 name_pool 中"
+    assert score2 > 0, "李薄毛的名字'强'应在 name_pool 中"
+    print(f"✅ name_commonality 测试通过（陈邢張={score1}, 李薄毛={score2}）")
 
 
 def test_role_feature():
@@ -148,9 +148,9 @@ def test_apply_r4_density():
     set_name_mode("r4")
 
     # 人名密集区（分工表场景）：多个姓名聚集 → 密度特征 +1 → 高置信
-    text = "核心组：蔡新发、张瑜、李明、王健负责"
+    text = "核心组：蔡新发、刘巩敖、梁贲邬、王郜徐负责"
     result = apply_r4_name_pass(text, mode="r4")
-    # 蔡新发/张瑜/李明/王健 均应在密度信号下被高置信判定
+    # 蔡新发/刘巩敖/梁贲邬/王郜徐 均应在密度信号下被高置信判定
     # 但 N-B 锚点扩散会先处理掉这些，换 XXX
     # 在 r4 模式（无 N-B）下，这些词块密度高，应被 R4 脱敏
     print(f"  密度场景：{text!r}")

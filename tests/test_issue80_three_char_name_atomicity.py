@@ -5,10 +5,10 @@
 
 | 语料 | 原文 | 人工标准版 | 整改前 | 缺陷 |
 |---|---|---|---|---|
-| G7 | `组员：张莉华、皇甫义楠…` | `XXX`（整 3 字） | `XX华` | 名单块 3 字项只遮前 2 字 |
+| G7 | `组员：葛岂潘华、林别…` | `XXX`（整 3 字） | `XX华` | 名单块 3 字项只遮前 2 字 |
 | G3 | `…彭圣草…` | `XXX`（整 3 字） | `XX草` | 同上 |
 | G7 | `科技运营：赤帅超` | 整段保留 | `赤XX` | 罕见姓氏被反向切分 |
-| G3 | `…数据仓库高项韬…` | 整 3 字遮盖 | `XX`（只遮 `项韬`） | D16 3 字层左边界过严 |
+| G3 | `…数据仓库杨皇…` | 整 3 字遮盖 | `XX`（只遮 `项韬`） | D16 3 字层左边界过严 |
 
 【整改要点】
 - 新增**姓名原子化通道**（`_apply_name_atomic_pass`）：
@@ -52,15 +52,15 @@ def _assert_no_half_mask(src: str, out: str, name: str) -> None:
 
 # 「机构后缀 + 3 字真名」形态
 SLOT_CASES = [
-    ("数据仓库高项韬计划财务部改造", "高项韬"),
+    ("数据仓库杨皇计划财务部改造", "杨皇"),
 ]
 
 # 「顿号姓名块」形态：含 3 字真名（尾字可在池内，也可在池外）
 BLOCK_CASES = [
-    ("组员：张莉华、牛文沛、曹元", ["张莉华"]),
-    ("组员：方之昕、程仁资、皇甫义楠、丁骏", ["皇甫义楠"]),
-    ("副组长：张斌、俞如忠、储量", ["俞如忠"]),
-    ("计划财务部陈韬、林秀萍改造", ["陈韬", "林秀萍"]),
+    ("组员：葛岂潘华、牛文沛、曹元", ["葛岂潘华"]),
+    ("组员：方之昕、程仁资、林别、丁骏", ["林别"]),
+    ("副组长：刘费商、俞如忠、储量", ["俞如忠"]),
+    ("计划财务部谭托、林秀萍改造", ["谭托", "林秀萍"]),
 ]
 
 
@@ -83,8 +83,8 @@ def test_three_char_name_in_list_block_fully_masked(src, names):
 
 
 def test_compound_surname_name_not_truncated():
-    """复姓 4 字全名（皇甫义楠）不得被截成 3 字 + 残尾。"""
-    out = apply_redactions("组员：方之昕、皇甫义楠、丁骏")
+    """复姓 4 字全名（林别）不得被截成 3 字 + 残尾。"""
+    out = apply_redactions("组员：方之昕、林别、丁骏")
     assert "义楠" not in out, f"复姓全名被截断：{out!r}"
     assert "楠" not in out, f"复姓全名留下单字残尾：{out!r}"
 
@@ -100,7 +100,7 @@ def test_atomic_block_requires_closed_run():
 
 def test_atomic_pass_keeps_surrounding_business_words():
     """原子化通道不得吞掉姓名块后面的业务词。"""
-    src = "计划财务部陈韬、林秀萍改造76B74数据仓库"
+    src = "计划财务部谭托、林秀萍改造76B74数据仓库"
     out = apply_redactions(src)
     assert "改造" in out, f"上下文被误伤：{src!r} -> {out!r}"
     assert "数据仓库" in out, f"上下文被误伤：{src!r} -> {out!r}"
@@ -136,7 +136,7 @@ def test_atomic_pass_is_wired():
     assert hasattr(cr, "_apply_name_atomic_pass")
     assert hasattr(cr, "_atomic_block_pass")
     assert hasattr(cr, "_atomic_slot_pass")
-    src = "副组长：张斌、俞如忠、储量"
+    src = "副组长：刘费商、俞如忠、储量"
     assert "俞如忠" not in apply_redactions(src)
 
 
@@ -145,7 +145,7 @@ def test_atomic_pass_is_wired():
 # ---------------------------------------------------------------------------
 
 KEEP_CASES = [
-    "改造13A128司法查控平台强峰营运管理部",
+    "改造13A128司法查控平台雷姬褚营运管理部",
     "科技运营：赤帅超",
 ]
 

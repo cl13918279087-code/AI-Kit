@@ -5,9 +5,9 @@ test_issue60_name_char_coverage.py - Issue #60 回归守卫（批次二 D-5：�
 【缺陷现象】
 角色槽位（"负责人：……" / "组长：……"）中的低频生僻姓名不被脱敏：
 
-    "组长：刘兆缋"              → "组长：刘兆缋"     ❌
-    "负责人：李熔、王谧"          → "负责人：李熔、王谧" ❌
-    "将李熔、王谧加入项目组"       → 原文未脱            ❌
+    "组长：王榴冀"              → "组长：王榴冀"     ❌
+    "负责人：张敭韶、梁辅谧"          → "负责人：张敭韶、梁辅谧" ❌
+    "将张敭韶、梁辅谧加入项目组"       → 原文未脱            ❌
 
 根因有两层：
   ① `_ROLE_NAME_RE` 的右边界断言写作 `(?![\\u4e00-\\u9fa5\\d])`，在 Python re 中
@@ -65,7 +65,7 @@ def test_extra_name_list_present():
     """#60 §一的 20 个确知真实姓名写入配置。"""
     names = _cfg().get("extra_name_list") or []
     assert len(names) >= 20, f"extra_name_list 数量不足：{len(names)}"
-    for n in ("李熔", "王谧", "刘兆缋", "蔡昀煜", "成葭"):
+    for n in ("张敭韶", "梁辅谧", "王榴冀", "袁例譞", "孙潼齐"):
         assert n in names, f"extra_name_list 缺少 {n}"
 
 
@@ -75,24 +75,24 @@ def test_extra_name_list_present():
 
 def test_slot_single_rare_name_masked():
     """单条目槽位：生僻字姓名脱敏且无残尾。"""
-    out = apply_redactions("组长：刘兆缋")
-    assert "刘兆缋" not in out
+    out = apply_redactions("组长：王榴冀")
+    assert "王榴冀" not in out
     assert "缋" not in out, f"出现残尾：{out}"
     assert "组长" in out
 
 
 def test_slot_list_rare_names_masked():
     """多条目槽位：顿号分隔的名单整条脱敏（不再因右边界断言漏脱）。"""
-    out = apply_redactions("负责人：李熔、王谧")
-    assert "李熔" not in out and "王谧" not in out
+    out = apply_redactions("负责人：张敭韶、梁辅谧")
+    assert "张敭韶" not in out and "梁辅谧" not in out
     assert out.count("XXX") >= 2, out
     assert "负责人" in out
 
 
 def test_slot_names_outside_anchor():
     """无槽位前缀但名单并列出现时也应脱敏（句式「将 A、B 加入项目组」）。"""
-    out = apply_redactions("将李熔、王谧加入项目组")
-    assert "李熔" not in out and "王谧" not in out
+    out = apply_redactions("将张敭韶、梁辅谧加入项目组")
+    assert "张敭韶" not in out and "梁辅谧" not in out
     assert "加入项目组" in out
 
 
@@ -102,9 +102,9 @@ def test_slot_names_outside_anchor():
 
 def test_extra_name_exact_match_anywhere():
     """精确名单在任意上下文脱敏，不依赖槽位。"""
-    for text in ("李熔负责", "由李熔牵头", "联系人蔡昀煜", "成葭提交了方案"):
+    for text in ("张敭韶负责", "由张敭韶牵头", "联系人袁例譞", "孙潼齐提交了方案"):
         out = apply_redactions(text)
-        for n in ("李熔", "蔡昀煜", "成葭"):
+        for n in ("张敭韶", "袁例譞", "孙潼齐"):
             if n in text:
                 assert n not in out, f"{text} -> {out}"
 
@@ -126,9 +126,9 @@ def test_all_issue60_names_masked_in_both_contexts():
 
 def test_extra_name_keeps_surrounding_words():
     """脱敏不吞掉相邻动词/介词。"""
-    out = apply_redactions("李熔负责")
+    out = apply_redactions("张敭韶负责")
     assert out.endswith("负责"), out
-    out = apply_redactions("由李熔牵头")
+    out = apply_redactions("由张敭韶牵头")
     assert out.startswith("由"), out
 
 
@@ -199,7 +199,7 @@ def test_slot_real_names_still_masked_after_head_veto():
     """起首虚词否决不得影响真实人名脱敏。"""
     cases = {
         "审核：张三、李四": ("张三", "李四"),
-        "负责人：刘兆缋": ("刘兆缋",),
+        "负责人：王榴冀": ("王榴冀",),
         "组长：王组长": ("王组长",),
     }
     for s, names in cases.items():
@@ -246,6 +246,6 @@ def test_no_new_misfire_on_generic_corpus():
 # ---------------------------------------------------------------------------
 
 def test_idempotent():
-    for s in ("负责人：李熔、王谧", "组长：刘兆缋", "李熔负责"):
+    for s in ("负责人：张敭韶、梁辅谧", "组长：王榴冀", "张敭韶负责"):
         once = apply_redactions(s)
         assert apply_redactions(once) == once, s

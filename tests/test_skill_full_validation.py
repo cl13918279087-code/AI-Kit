@@ -144,8 +144,8 @@ def test_l1_01_basic_entity_patterns():
 def test_l1_02_name_three_rules():
     """Rule A/B/C：场景命中 + 词内部不误判。"""
     hit = [
-        "李强负责张三项目",
-        "总行支持人员：汪晶晶",
+        "李薄毛负责张三项目",
+        "总行支持人员：董楼郇",
         "组长：樊霖副组长",
     ]
     for t in hit:
@@ -193,15 +193,15 @@ def test_l1_03_disabled_types_not_redacted():
 
 def test_l1_04_count_redactions_no_exception():
     """TC-L1-04：统计函数不得抛异常（本轮发现并修复 ValueError）。"""
-    t = "李强电话13800138000 邮箱a@b.com"
+    t = "李薄毛电话13800138000 邮箱a@b.com"
     counts = cr.count_redactions(t)
     assert isinstance(counts, dict)
     assert sum(counts.values()) >= 2, f"计数偏少：{counts}"
 
 
 def test_l1_05_redact_filename_stem():
-    out = cr.redact_filename_stem("李强的项目报告2024")
-    assert "李强" not in out, f"文件名未脱敏：{out!r}"
+    out = cr.redact_filename_stem("李薄毛的项目报告2024")
+    assert "李薄毛" not in out, f"文件名未脱敏：{out!r}"
 
 
 def test_l1_06_iso_datetime_roundtrip():
@@ -267,10 +267,10 @@ def test_l1_12_workdir_permissions_and_fingerprint():
         assert oct(os.stat(w).st_mode)[-3:] == "700"
         p = workdir.write_secure_json(str(w / "a.json"), {"k": "v"})
         assert oct(os.stat(p).st_mode)[-3:] == "600"
-        fp = workdir.fingerprint("李强")
-        assert fp and "李强" not in fp and len(fp) == 12
-        assert workdir.fingerprint("李强") == fp          # 稳定
-        assert workdir.fingerprint("李刚") != fp          # 区分
+        fp = workdir.fingerprint("李薄毛")
+        assert fp and "李薄毛" not in fp and len(fp) == 12
+        assert workdir.fingerprint("李薄毛") == fp          # 稳定
+        assert workdir.fingerprint("黎但居") != fp          # 区分
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -282,8 +282,8 @@ def test_l1_12_workdir_permissions_and_fingerprint():
 def test_l2_01_manifest_serialization_structure():
     m = manifest_mod.RedactionManifest(filename="x.docx")
     m.add_entity(manifest_mod.SensitiveEntity(
-        text="李强", replacement="XXX", category="姓名"))
-    m.add_decision({"text": "李强", "decision": "redact"})
+        text="李薄毛", replacement="XXX", category="姓名"))
+    m.add_decision({"text": "李薄毛", "decision": "redact"})
     m.finalize()
     d = m.to_dict()
     for k in ("entities", "decisions", "stats", "llm_audit", "degradations"):
@@ -401,8 +401,8 @@ def test_l2_09_config_cache_is_shared_object():
 
 def test_l2_10_prompts_contract():
     from prompts import build_entity_extraction_prompt, build_batch_summary_prompt
-    p = build_entity_extraction_prompt("李强")
-    assert "李强" in p
+    p = build_entity_extraction_prompt("李薄毛")
+    assert "李薄毛" in p
     for kw in ("start", "end", "不要替换"):
         assert kw in p, f"提示模板缺少关键约束：{kw}"
     s = build_batch_summary_prompt([{"status": "success"}, {"status": "failed"}])
@@ -456,7 +456,7 @@ def _run_pipeline_batch(inputs, outdir, **kw):
 
 
 def test_l3_01_batch_single_file(tmpd):
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     out = Path(tmpd) / "out"
     res = _run_pipeline_batch([src], str(out), file_types=["word"])
     assert len(res) == 1
@@ -475,7 +475,7 @@ def test_l3_02_status_predicates():
 
 def test_l3_03_ledger_completeness(tmpd):
     """处理文件数 == 成功 + 失败 + 跳过。"""
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     bad = Path(tmpd) / "b.docx"
     bad.write_bytes(b"not a docx")
     out = Path(tmpd) / "out"
@@ -486,7 +486,7 @@ def test_l3_03_ledger_completeness(tmpd):
 
 
 def test_l3_04_parallel_consistency(tmpd):
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     o1, o4 = Path(tmpd) / "o1", Path(tmpd) / "o4"
     r1 = _run_pipeline_batch([src], str(o1), file_types=["word"], max_workers=1)
     r4 = _run_pipeline_batch([src], str(o4), file_types=["word"], max_workers=4)
@@ -495,7 +495,7 @@ def test_l3_04_parallel_consistency(tmpd):
 
 
 def test_l3_05_resume_skips_done(tmpd):
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     out = Path(tmpd) / "out"
     r = _run("pipeline.py", src, "-o", str(out), "-t", "word", "--resume")
     assert r.returncode == 0, r.stdout + r.stderr
@@ -506,7 +506,7 @@ def test_l3_05_resume_skips_done(tmpd):
 
 
 def test_l3_06_overwrite_control(tmpd):
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     out = Path(tmpd) / "out"
     r1 = _run("pipeline.py", src, "-o", str(out), "-t", "word")
     assert r1.returncode == 0
@@ -516,7 +516,7 @@ def test_l3_06_overwrite_control(tmpd):
 
 def test_l3_07_markdown_report_sections(tmpd):
     import pipeline
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     out = Path(tmpd) / "out"
     res = _run_pipeline_batch([src], str(out), file_types=["word"])
     # 构造 RedactResult 列表
@@ -546,14 +546,14 @@ def test_l3_08_exit_code_semantics():
 # ===========================================================================
 
 def test_l4_01_docx_name_redacted(tmpd):
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强负责张三项目"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛负责张三项目"])
     r = _run("redact_all.py", src)
     assert r.returncode == 0, r.stdout + r.stderr
     outs = list(Path(tmpd).glob("*_脱敏.docx"))
     assert outs
     texts = _zip_texts(outs[0])
     body = texts.get("word/document.xml", "")
-    assert "李强" not in body and "张三" not in body
+    assert "李薄毛" not in body and "张三" not in body
 
 
 def test_l4_02_docx_contact_redacted(tmpd):
@@ -567,19 +567,19 @@ def test_l4_02_docx_contact_redacted(tmpd):
 
 
 def test_l4_03_docx_docprops_cleaned(tmpd):
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     _run("redact_all.py", src)
     outs = list(Path(tmpd).glob("*_脱敏.docx"))
     for name, content in _zip_texts(outs[0]).items():
         if "docProps" in name:
-            assert "李强" not in content, f"{name} 残留姓名明文"
+            assert "李薄毛" not in content, f"{name} 残留姓名明文"
             assert "13800138000" not in content, f"{name} 残留手机号明文"
 
 
 def test_l4_04_docx_reparsable(tmpd):
     from docx import Document
     src = _make_docx(Path(tmpd) / "a.docx",
-                     ["第一段 李强", "第二段 张三", "第三段 普通内容"])
+                     ["第一段 李薄毛", "第二段 张三", "第三段 普通内容"])
     _run("redact_all.py", src)
     outs = list(Path(tmpd).glob("*_脱敏.docx"))
     doc = Document(str(outs[0]))
@@ -590,7 +590,7 @@ def test_l4_04_docx_reparsable(tmpd):
 
 def test_l4_05_xlsx_cells_redacted(tmpd):
     src = _make_xlsx(Path(tmpd) / "a.xlsx", [
-        (1, 1, "客户姓名"), (1, 2, "李强"),
+        (1, 1, "客户姓名"), (1, 2, "李薄毛"),
         (2, 1, "手机号"), (2, 2, "13800138000"),
     ])
     r = _run("redact_all.py", src)
@@ -600,25 +600,25 @@ def test_l4_05_xlsx_cells_redacted(tmpd):
     import openpyxl
     wb = openpyxl.load_workbook(str(outs[0]))
     ws = wb.active
-    assert ws.cell(1, 2).value != "李强"
+    assert ws.cell(1, 2).value != "李薄毛"
     assert ws.cell(2, 2).value != "13800138000"
     assert ws.cell(1, 1).value == "客户姓名", "表头标签被误脱敏"
 
 
 def test_l4_06_pptx_text_redacted(tmpd):
-    src = _make_pptx(Path(tmpd) / "a.pptx", ["李强项目汇报"])
+    src = _make_pptx(Path(tmpd) / "a.pptx", ["李薄毛项目汇报"])
     r = _run("redact_all.py", src)
     assert r.returncode == 0, r.stdout + r.stderr
     outs = list(Path(tmpd).glob("*_脱敏.pptx"))
     assert outs
     for name, content in _zip_texts(outs[0]).items():
         if name.startswith("ppt/slides/"):
-            assert "李强" not in content, f"{name} 残留姓名明文"
+            assert "李薄毛" not in content, f"{name} 残留姓名明文"
 
 
 def test_l4_07_pptx_reparsable(tmpd):
     from pptx import Presentation
-    src = _make_pptx(Path(tmpd) / "a.pptx", ["李强项目汇报"])
+    src = _make_pptx(Path(tmpd) / "a.pptx", ["李薄毛项目汇报"])
     _run("redact_all.py", src)
     outs = list(Path(tmpd).glob("*_脱敏.pptx"))
     pr = Presentation(str(outs[0]))
@@ -627,7 +627,7 @@ def test_l4_07_pptx_reparsable(tmpd):
 
 def test_l4_08_idempotency(tmpd):
     """对已脱敏产物再脱敏 → 0 处改动。"""
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     _run("redact_all.py", src)
     first = list(Path(tmpd).glob("*_脱敏.docx"))[0]
     r = _run("redact_all.py", str(first))
@@ -635,14 +635,14 @@ def test_l4_08_idempotency(tmpd):
     second = list(Path(tmpd).glob("*_脱敏_脱敏.docx"))
     if second:
         body = _zip_texts(second[0]).get("word/document.xml", "")
-        assert "李强" not in body
+        assert "李薄毛" not in body
     assert "共遮盖 0 处" in r.stdout or "共遮盖 0" in r.stdout, \
         f"二次脱敏仍有改动：{r.stdout[-400:]}"
 
 
 def test_l4_09_determinism(tmpd):
     """同输入两次处理，产出语义一致。"""
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     _run("redact_all.py", src)
     first = list(Path(tmpd).glob("*_脱敏.docx"))[0]
     d2 = Path(tmpd) / "second"
@@ -659,17 +659,17 @@ def test_l4_09_determinism(tmpd):
 def test_l4_10_no_plaintext_anywhere(tmpd):
     """全载体明文扫描：zip 内所有条目（含 docProps/media）不得含明文。"""
     src = _make_docx(Path(tmpd) / "a.docx",
-                     ["李强电话13800138000 身份证110101199001011234"])
+                     ["李薄毛电话13800138000 身份证110101199001011234"])
     _run("redact_all.py", src)
     outs = list(Path(tmpd).glob("*_脱敏.docx"))
     for name, content in _zip_texts(outs[0]).items():
-        for s in ("李强", "13800138000", "110101199001011234"):
+        for s in ("李薄毛", "13800138000", "110101199001011234"):
             assert s not in content, f"{name} 残留 {s}"
 
 
 def test_l4_11_manifest_path_must_exist(tmpd):
     """manifest 声明的路径必须真实落盘——虚假路径 = 审计链断裂。"""
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     out = Path(tmpd) / "out"
     res = _run_pipeline_batch([src], str(out), file_types=["word"])
     mp = res[0]["manifest_path"]
@@ -679,7 +679,7 @@ def test_l4_11_manifest_path_must_exist(tmpd):
 
 def test_l4_12_output_stays_in_output_dir(tmpd):
     """产物不得写到输出目录之外。"""
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     out = Path(tmpd) / "out"
     _run("redact_all.py", src, "-o", str(out))
     produced = {p.resolve() for p in Path(tmpd).rglob("*") if p.is_file()}
@@ -728,7 +728,7 @@ def test_l5_04_empty_file(tmpd):
 
 
 def test_l5_05_truncated_docx(tmpd):
-    src = _make_docx(Path(tmpd) / "g.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "g.docx", ["李薄毛电话13800138000"])
     data = Path(src).read_bytes()
     trunc = Path(tmpd) / "trunc.docx"
     trunc.write_bytes(data[: len(data) // 2])
@@ -764,16 +764,16 @@ def test_l5_07_unsupported_format(tmpd):
 def test_l5_08_input_output_same_path(tmpd):
     """输入输出同路径不得破坏原文件。"""
     src = Path(tmpd) / "a.docx"
-    _make_docx(src, ["李强电话13800138000"])
+    _make_docx(src, ["李薄毛电话13800138000"])
     before = src.read_bytes()
     r = _run("redact_all.py", str(src), "-o", str(src))
     assert src.exists(), "原文件被删除"
-    assert src.read_bytes() == before or "李强" not in _zip_texts(src).get(
+    assert src.read_bytes() == before or "李薄毛" not in _zip_texts(src).get(
         "word/document.xml", ""), "同路径处理后原文件内容异常"
 
 
 def test_l5_09_readonly_output_dir(tmpd):
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     out = Path(tmpd) / "ro"
     out.mkdir()
     os.chmod(out, 0o500)
@@ -827,14 +827,14 @@ def test_l6_02_package_real_redaction_smoke(tmpd):
         zf.extractall(target)
     root = target
     src = _make_docx(Path(tmpd) / "a.docx",
-                     ["李强电话13800138000 身份证110101199001011234"])
+                     ["李薄毛电话13800138000 身份证110101199001011234"])
     r2 = subprocess.run([sys.executable, str(root / "scripts" / "redact_all.py"), src],
                         capture_output=True, text=True, cwd="/")
     assert r2.returncode == 0, r2.stdout + r2.stderr
     outs = list(Path(tmpd).glob("*_脱敏.docx"))
     assert outs
     body = _zip_texts(outs[0]).get("word/document.xml", "")
-    for s in ("李强", "13800138000", "110101199001011234"):
+    for s in ("李薄毛", "13800138000", "110101199001011234"):
         assert s not in body, f"分发包脱敏后仍残留 {s}"
 
 
@@ -933,10 +933,10 @@ def test_sec_04_premask_length_preserved():
 
 def test_sec_05_audit_records_no_rawtext(tmpd):
     """manifest / 报告 / 降级台账均不含原文。"""
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     _run("redact_all.py", src)
     for p in Path(tmpd).glob("*manifest*"):
-        assert "李强" not in p.read_text(encoding="utf-8"), f"{p.name} 含原文"
+        assert "李薄毛" not in p.read_text(encoding="utf-8"), f"{p.name} 含原文"
         assert "13800138000" not in p.read_text(encoding="utf-8")
 
 
@@ -952,7 +952,7 @@ def test_sec_06_default_no_network(tmpd):
 
     socket.socket.connect = spy
     try:
-        src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+        src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
         _run("redact_all.py", src)
     finally:
         socket.socket.connect = orig
@@ -974,7 +974,7 @@ def test_sec_06_default_no_network(tmpd):
 
 def test_sec_07_products_no_plaintext(tmpd):
     src = _make_docx(Path(tmpd) / "a.docx",
-                     ["李强电话13800138000 身份证110101199001011234"])
+                     ["李薄毛电话13800138000 身份证110101199001011234"])
     _run("redact_all.py", src)
     for p in Path(tmpd).rglob("*"):
         if p.is_file() and p.suffix != ".docx" and p.name != "a.docx":
@@ -987,7 +987,7 @@ def test_sec_07_products_no_plaintext(tmpd):
 
 def test_sec_08_temp_dir_cleanup(tmpd):
     """处理结束后不留孤儿临时文件。"""
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     _run("redact_all.py", src)
     leftovers = list(Path(tmpd).rglob(".redact_work"))
     for w in leftovers:
@@ -1003,7 +1003,7 @@ def test_perf_01_batch_throughput(tmpd):
     p = Path(tmpd) / "big.docx"
     doc = Document()
     for i in range(300):
-        doc.add_paragraph(f"第{i}条 李强 负责 项目 电话13800138000 身份证110101199001011234")
+        doc.add_paragraph(f"第{i}条 李薄毛 负责 项目 电话13800138000 身份证110101199001011234")
     doc.save(str(p))
     t0 = time.time()
     r = _run("redact_word.py", str(p), str(Path(tmpd) / "o.docx"))
@@ -1014,7 +1014,7 @@ def test_perf_01_batch_throughput(tmpd):
 
 
 def test_perf_02_no_orphan_temp_files(tmpd):
-    src = _make_docx(Path(tmpd) / "a.docx", ["李强电话13800138000"])
+    src = _make_docx(Path(tmpd) / "a.docx", ["李薄毛电话13800138000"])
     before = set(os.listdir(tempfile.gettempdir()))
     _run("redact_all.py", src)
     after = set(os.listdir(tempfile.gettempdir()))
@@ -1027,7 +1027,7 @@ def test_perf_03_repeat_stability(tmpd):
     for i in range(3):
         d = Path(tmpd) / f"r{i}"
         d.mkdir()
-        src = _make_docx(d / "a.docx", ["李强电话13800138000 身份证110101199001011234"])
+        src = _make_docx(d / "a.docx", ["李薄毛电话13800138000 身份证110101199001011234"])
         _run("redact_all.py", src)
         o = list(d.glob("*_脱敏.docx"))[0]
         outs.append(_zip_texts(o).get("word/document.xml"))

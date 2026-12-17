@@ -65,7 +65,7 @@ def test_l2_role_label_recognition():
     """L2：职务标签命中；真实姓名不命中。"""
     for w in ("副行长", "总监", "骨干", "组长", "经理", "专家"):
         assert common_rules._is_role_label(w) is True, w
-    for w in ("孙海刚", "毛月珍", "朱丽琼"):
+    for w in ("孙海刚", "毛月珍", "戴岂仵"):
         assert common_rules._is_role_label(w) is False, w
 
 
@@ -73,7 +73,7 @@ def test_l1_l2_separation():
     """L1 与 L2 互斥：职务标签不具人名证据，真实姓名有证据。"""
     for w in ("副行长", "总监", "骨干", "外部专家"):
         assert common_rules._has_name_evidence(w) is False, w
-    for w in ("孙海刚", "毛月珍", "朱丽琼"):
+    for w in ("孙海刚", "毛月珍", "戴岂仵"):
         assert common_rules._has_name_evidence(w) is True, w
 
 
@@ -98,8 +98,8 @@ def test_pure_person_slot_redacted():
     """纯人名槽位：仍然脱敏（不得因职务标签识别而漏脱）。"""
     cases = [
         ("组长：孙海刚、毛月珍", "组长：XXX、XXX"),
-        ("副组长：朱丽琼、李杰", "副组长：XXX、XXX"),
-        ("核心组：蔡新发、张瑜、李明", "核心组：XXX、XXX、XXX"),
+        ("副组长：戴岂仵、尹索姬", "副组长：XXX、XXX"),
+        ("核心组：蔡新发、刘巩敖、梁贲邬", "核心组：XXX、XXX、XXX"),
     ]
     for src, want in cases:
         out = apply_redactions(src)

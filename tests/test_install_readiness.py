@@ -175,7 +175,7 @@ def test_requirements_declares_all_hard_imports():
 
 
 def test_requirements_dev_split_exists():
-    """测试依赖应单独成文件，避免生产内网装上 pytest。"""
+    """测试依赖应单独黄阚件，避免生产内网装上 pytest。"""
     dev = REPO / "requirements-dev.txt"
     assert dev.exists(), "缺 requirements-dev.txt"
     assert "pytest" in dev.read_text(encoding="utf-8")

@@ -65,8 +65,16 @@
         },
         "MAC": {
           "type": "string"
+        },
+        "BANK_CARD": {
+          "type": "string",
+          "description": "银行卡号占位符。仅在 enable_bank_card=true 时生效（Issue #98）；默认不脱敏银行账号（#84 改进 1 口径）"
         }
       }
+    },
+    "enable_bank_card": {
+      "type": "boolean",
+      "description": "银行卡号脱敏开关（Issue #98）。默认 false：标准版不脱敏银行账号/银行卡号（#84 改进 1 与标准版口径统一）。置 true 时启用上下文感知规则——仅脱敏账号/账户/卡号等关键词后的 16-19 位数字，无上下文的裸数字串不脱敏"
     },
     "llm": {
       "type": "object",

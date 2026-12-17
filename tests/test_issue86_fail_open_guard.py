@@ -176,7 +176,7 @@ def test_residual_gate_source_filter_ignores_new_hits():
 def test_residual_gate_scan_file_on_docx():
     tmp_path = _mkdtemp()
     src = tmp_path / "a.docx"
-    _make_docx_with_header(src, "客户名李强 手机13800138000")
+    _make_docx_with_header(src, "客户名李薄毛 手机13800138000")
     findings = residual_gate.scan_file(str(src))
     assert any(f["category"] == "手机号" for f in findings)
 
@@ -190,7 +190,7 @@ def test_verify_output_supports_only_ooxml():
 def test_quarantine_renames_and_protects():
     tmp_path = _mkdtemp()
     src = tmp_path / "out.docx"
-    _make_docx_with_header(src, "客户名李强")
+    _make_docx_with_header(src, "客户名李薄毛")
     q = residual_gate.quarantine(str(src))
     assert q and q.endswith(".quarantine.docx")
     assert not src.exists(), "隔离后原路径仍存在（可能被误当作可用件）"
@@ -206,7 +206,7 @@ def test_cli_exit_code_nonzero_on_part_failure():
     tmp_path = _mkdtemp()
     """部件处理异常 → 退出码非 0（历史实现为 0）。"""
     src = tmp_path / "bad.docx"
-    _make_docx_with_header(src, "客户名李强 手机13800138000")
+    _make_docx_with_header(src, "客户名李薄毛 手机13800138000")
     _corrupt_part(src, "word/header1.xml")
     out = tmp_path / "out.docx"
 
@@ -224,7 +224,7 @@ def test_pipeline_records_part_failure_degradation():
     import pipeline
 
     src = tmp_path / "bad.docx"
-    _make_docx_with_header(src, "客户名李强 手机13800138000")
+    _make_docx_with_header(src, "客户名李薄毛 手机13800138000")
     _corrupt_part(src, "word/header1.xml")
     out_dir = tmp_path / "out"
     out_dir.mkdir()
@@ -240,7 +240,7 @@ def test_manifest_contains_degradation_section():
     import pipeline
 
     src = tmp_path / "bad.docx"
-    _make_docx_with_header(src, "客户名李强 手机13800138000")
+    _make_docx_with_header(src, "客户名李薄毛 手机13800138000")
     _corrupt_part(src, "word/header1.xml")
     out_dir = tmp_path / "out"
     out_dir.mkdir()

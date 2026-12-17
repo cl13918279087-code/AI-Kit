@@ -180,7 +180,7 @@ def _build_surname_set() -> set:
     pool = cfg.get("surname_pool", "")
     if not pool:
         pool = (
-            "赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜"
+            "赵钱孙杨戈藏吴郑王冯陈褚卫蒋沈曾符朱秦尤许何吕施张孔曹严华金魏陶姜"
             "戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐"
             "费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄"
             "和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜"
@@ -483,7 +483,7 @@ def get_full_name_set() -> set:
 #   ① 保证姓名规则始终有可用的名字字符类（空池会让字符类退化为 `[]`）；
 #   ② 空字符类会破坏正则分组编号，导致 _conj_repl 抛 IndexError。
 _FALLBACK_NAME_POOL = (
-    "伟强志建华文静宇轩浩然俊杰明辉晨曦鹏飞洪红霞丽娟秀英敏芳兰婷玉军平立业德永海波涛"
+    "伟强志建华文静宇轩浩然俊杰宋虞褚晨曦鹏飞洪红霞丽娟秀英敏芳兰婷玉军平立业德永海波涛"
     "清北胜利福生财腾广坤传王泓郭艳林微陈卓怡君佩瑶心如梦雨萱晓思彤欣涵晖润峰山宏翠"
     "冰勃项韬鑫昊毅春为斌少凡梅娥昀铄智诗标芸仁铭侃楷肇乐曹潘李张欧詹郑丁周娜萍燕雅雯"
     "菲彩佳倩洁慧琳芬蓉澜蕊黛媛娇璐豪超刚勇磊龙荣逸朗天行健自不息东宁瑀"
@@ -1117,7 +1117,7 @@ def _is_in_locked_span(spans: List[Tuple[int, int]], start: int, end: int) -> bo
 # 姓氏池字（易/金/费/史/支/单…）与前一字构成常用双字组合（交易/资金/消费/
 # 历史/收支/存单…）。命中片段被排除词逐个收录属打地鼠，本守卫在规则应用层
 # 统一判断：二字姓名命中若"首字与前一字"构成常用组合则保留原文。
-# 仅作用于 2 字命中，3 字姓名（如"张金进"）不受影响，避免"王进+行"类误保护。
+# 仅作用于 2 字命中，3 字姓名（如"张金进"）不受影响，避免"王葛劳+行"类误保护。
 # ---------------------------------------------------------------------------
 
 _COMMON_BIGRAMS: set = {
@@ -1136,7 +1136,7 @@ _COMMON_BIGRAMS: set = {
 #
 # 【正确性前提：与真名库互斥】
 #   排除常用词表里混着 7 个**真名后缀**：海洋/创业/恒信/建设/成立/腾飞/黎明
-#   （对应真名 吴海洋/文创业/郭恒信/王建设/吴成立/陈腾飞/丁黎明）。
+#   （对应真名 徐归皇/肖边谭/谢左/黎涂阮/齐封虞/刘郑/王丘）。
 #   若对它们做前缀/后缀豁免，会造成真名漏脱——这正是「真名零泄漏」的红线。
 #   故本表 = 排除常用词 − 与 D16 真名库有包含关系的词，在载入期一次算清。
 # ---------------------------------------------------------------------------
@@ -1586,8 +1586,8 @@ def _find_trimback_name_span(text: str, start: int, end: int) -> Optional[Tuple[
     """G7 命中时，在命中片段内寻找「可被单独脱敏的已知真名」区间。
 
     【背景】Issue #75：规则 D / E / S3' 锚点层的名字位是贪婪的
-    （`姓氏 + 名字汉字{1,3}`），在「该文件由周竹婷签署」这类上下文里
-    会把「周竹婷**签**」整体吞下；而 G7 跨词边界守卫识别出「签署」
+    （`姓氏 + 名字汉字{1,3}`），在「该文件由江史符签署」这类上下文里
+    会把「江史符**签**」整体吞下；而 G7 跨词边界守卫识别出「签署」
     跨词 → **整段回退保留原文** → 人名整段泄漏。
 
     【解法】不整段回退，而是**只回退被误吞的那部分**：命中片段内若存在
@@ -1649,7 +1649,7 @@ def _trimback_redact(m: re.Match, replacement: str,
                      counts: Dict[str, int]) -> Optional[str]:
     """G7 命中时的「修剪回退」脱敏（Issue #75）。
 
-    命中片段形如「周竹婷签」——真名 + 被贪婪吞掉的尾字。G7 判定其跨词
+    命中片段形如「江史符签」——真名 + 被贪婪吞掉的尾字。G7 判定其跨词
     （尾字与右邻字成词）→ 常规做法是整段回退保留原文 → 人名整段泄漏。
     本函数改为：**只脱敏其中的已知真名**，尾字原样保留。
 
@@ -1769,7 +1769,7 @@ def _find_common_name_dict_candidates(text: str) -> List[Tuple[int, int, str]]:
 
     【姓氏位防截断（#56 同类问题的预防）】
     若候选左侧紧邻的是**姓氏字**，则该候选很可能是一个更长姓名的**后缀**
-    （如「艾成军」中的「成军」）。此时放弃该候选——宁可漏脱，也不输出
+    （如「刘蒋」中的「成军」）。此时放弃该候选——宁可漏脱，也不输出
     「艾XXX」这类残缺姓名。这与 #56 确立的「长名优先」原则同源。
 
     【长度互斥】
@@ -1847,12 +1847,12 @@ def _get_standalone_exempt_words() -> set:
 
     【为什么需要这张表（Issue #49 第三轮复评处置口径）】
     通用词「叶子」被姓名规则命中（叶 ∈ 姓池 + 子 ∈ 名字位），但**不能**
-    直接放进整词保护表 `common_word_guards`——那会让「叶子涵」也一并豁免，
-    而复评裁决是「叶子」不做姓名脱敏、「叶子涵」作为姓名**必须**脱敏。
+    直接放进整词保护表 `common_word_guards`——那会让「端木郦别游麦皮」也一并豁免，
+    而复评裁决是「叶子」不做姓名脱敏、「端木郦别游麦皮」作为姓名**必须**脱敏。
     故这里引入**真名优先**语义：豁免词默认不脱敏，只有当该命中片段落在
     某个**已知全名**（D16 真名库 / 注入名）之内时才照常脱敏。
         「叶子」        → 非任何已知全名的一部分 → 豁免
-        「叶子涵」      → 命中片段落在全名「叶子涵」内 → 不豁免 → 整体脱敏
+        「端木郦别游麦皮」      → 命中片段落在全名「端木郦别游麦皮」内 → 不豁免 → 整体脱敏
         「采购的叶子」  → 非任何已知全名的一部分 → 豁免
     """
     global _STANDALONE_EXEMPT_WORDS
@@ -1868,7 +1868,7 @@ def _get_standalone_exempt_words() -> set:
 def _get_standalone_name_candidates() -> set:
     """取「以豁免词开头」的已知全名候选集（真名优先判定用），带缓存。
 
-    只有「叶子涵」这类**确认为姓名**、且**包含**豁免词的全名才会进入本集，
+    只有「端木郦别游麦皮」这类**确认为姓名**、且**包含**豁免词的全名才会进入本集，
     因此集合很小（当前仅 1 条），判定开销可忽略。
     """
     global _STANDALONE_NAME_CANDIDATES
@@ -1919,13 +1919,13 @@ def _is_protected_by_standalone_exempt(text: str, start: int, end: int) -> bool:
     且该通用词的出现区间**不被**任何已知全名覆盖 → 保留原文。
 
         「叶子」          → 与豁免词「叶子」相交，且无全名覆盖 → 豁免
-        「叶子涵」        → 豁免词区间被全名「叶子涵」覆盖 → 不豁免 → 整体脱敏
+        「端木郦别游麦皮」        → 豁免词区间被全名「端木郦别游麦皮」覆盖 → 不豁免 → 整体脱敏
         「小叶子」        → 昵称形态命中「小叶」，与「叶子」相交 → 豁免
         「采购的叶子」    → 与「叶子」相交，无全名覆盖 → 豁免
 
     【为什么用相交而不是"整词等于"】
     昵称形态（小X/老X）命中的是「小叶」而非「叶子」，若按整词判定会漏过；
-    相交语义可同时覆盖「叶子」「小叶子」「老叶子」，而「叶子涵」由**真名优先**
+    相交语义可同时覆盖「叶子」「小叶子」「老叶子」，而「端木郦别游麦皮」由**真名优先**
     规则挡下（豁免词区间被全名覆盖即不豁免）。
     """
     words = _get_standalone_exempt_words()
@@ -2003,8 +2003,8 @@ def _is_protected_by_common_word(text: str, start: int, end: int) -> bool:
     # 判定：命中片段的**前缀**（≥2 字）或**后缀**（≥2 字）是排除常用词，
     #       且该常用词与 D16 真名库无包含关系 → 判定为切词误伤，保留原文。
     # 【为什么必须做真名互斥】排除常用词里混着 7 个**真名后缀**
-    #     （海洋/创业/恒信/建设/成立/腾飞/黎明 → 吴海洋/文创业/郭恒信/
-    #       王建设/吴成立/陈腾飞/丁黎明）。对这些词做前缀/后缀豁免会漏脱真名，
+    #     （海洋/创业/恒信/建设/成立/腾飞/黎明 → 徐归皇/肖边谭/谢左/
+    #       黎涂阮/齐封虞/刘郑/王丘）。对这些词做前缀/后缀豁免会漏脱真名，
     #     故互斥检查是本守卫的正确性前提，不可省略。
     if len(matched) >= 3:
         for k in range(2, len(matched)):
@@ -2187,7 +2187,7 @@ def _apply_address_pass(text: str, stats: Dict[str, int] = None) -> str:
         # 此时 text[last:i] = text[0:0] = ''，姓氏会被丢失，且单字后缀在人名中更常见 → 跳过
         if i == 0 and len(suf) == 1:
             continue
-        # 保护：回溯跨越了 XML/HTML 关闭标签边界（'>'），如 <t>黄日镇</t> 中 '>' 在 collected 外
+        # 保护：回溯跨越了 XML/HTML 关闭标签边界（'>'），如 <t>张蒋</t> 中 '>' 在 collected 外
         # 若回溯停止位置 i>0 且 text[i-1] 是 '>'，说明前缀跨越了 </t> 等关闭标签，不应视为地址
         if i > 0 and text[i - 1] == ">":
             continue
@@ -2327,6 +2327,34 @@ def _get_bank_names(cfg: Optional[Dict[str, Any]] = None) -> List[str]:
     return names
 
 
+def _bank_card_enabled(cfg: Optional[Dict[str, Any]] = None) -> bool:
+    """银行卡号脱敏开关（Issue #98）。
+
+    【口径背景】
+      - #46「补充 G2 红线敏感信息脱敏规则」以「银行卡号需脱敏」为验收口径立案并关闭；
+      - #84 改进 1 按「与标准版口径统一（方案 b）」移除了银行卡号整段规则与
+        `REDACTION_LABELS["BANK_CARD"]` 条目，但**未在 #46 留痕口径变更**，
+        导致后续查看 #46 的人误判本产品具备银行卡号脱敏能力。
+
+    【当前行为】
+      默认 **false**（标准版不脱敏银行账号 / 银行卡号）——纯数字长串易误伤
+      账号 / 订单号 / 流水号，整段规则不启用。本函数只提供**显式开关**，
+      不改变默认口径。
+
+    【开启后行为】
+      启用「上下文感知版」规则：仅当 16-19 位数字串紧跟账号 / 账户 / 卡号等
+      关键词时才脱敏；**无上下文的裸数字串不脱敏**，避免误伤订单号。
+      开启时须同步让 `active_redaction_labels()` 返回 `BANK_CARD` 条目，
+      保持「标签表条目 ⇔ 生效规则」严格一致。
+
+    【读取来源】
+      `config.json` → `enable_bank_card`；缺省为 false。
+    """
+    if cfg is None:
+        cfg = _load_config()
+    return bool(cfg.get("enable_bank_card", False))
+
+
 def _build_patterns() -> List[Tuple[re.Pattern, str]]:
     global _PATTERNS_PRE, _PATTERNS_NAME
     cfg = _load_config()
@@ -2416,7 +2444,7 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
         rep.get("ID_CARD", "XXXXXXXXXXXXXXXXXX")
     ))
 
-    # ---------- 6. 银行卡号（已禁用：标准版不脱敏银行账号） ----------
+    # ---------- 6. 银行卡号（默认禁用：标准版不脱敏银行账号） ----------
     # 【Issue #84 改进 1】能力口径统一（方案 b）：
     #   标准版**不脱敏银行账号/银行卡号**——纯数字长串易误伤账号、订单号、
     #   流水号，整段规则不启用。此处保留注释代码供后续显式启用，
@@ -2427,17 +2455,42 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
     # 上下文感知版：账号/账户/卡号 关键词后的 16-19 位数字
     # ctx_markers = ["账号", "账户", "卡号", "账 号", "帐 号",
     #                "账号为", "账户为", "卡号为", "账号是", "账户是"]
+    #
+    # 【Issue #98】改为**显式开关**驱动（`config.json` → `enable_bank_card`）：
+    #   默认 false —— 标准版口径不变，卡号在输出产物中保持原文；
+    #   置 true 时启用下方「上下文感知版」规则，并同步恢复标签表 BANK_CARD 条目。
+    #   口径变更依据见 #84 改进 1 与 #46 留痕说明。
+    if _bank_card_enabled(cfg):
+        _ctx_markers = ["账号", "账户", "卡号", "账 号", "帐 号",
+                        "账号为", "账户为", "卡号为", "账号是", "账户是",
+                        "银行卡", "银行卡号", "借记卡", "信用卡"]
+        _bank_card_repl = rep.get("BANK_CARD", "XXXXXXXXXXXXXXXX")
+        # 【Issue #98】仅替换**数字部分**，保留关键词前缀（否则「账号6222…」
+        #   会变成裸占位符「XXXXXXXXXXXXXXXX」，语义与可读性双失）。
+        #   前缀与分隔符原样回填，占位符长度与原数字串一致（16-19 位）。
+        def _bank_card_sub(m: re.Match) -> str:
+            digits = m.group(1)
+            # 【Issue #98】防误伤：18 位且符合「6 位区划 + 4 位年份 + 2 月 +
+            #   2 日 + 3 校验」形态的数字串是**身份证号**，不是银行卡号。
+            #   即便它出现在「账号/账户」等关键词之后也不得按卡号遮盖——
+            #   否则会把身份证归类错，并污染手机/身份证的计数口径。
+            if len(digits) == 18 and digits[:17].isdigit() and \
+                    1 <= int(digits[10:12]) <= 12 and 1 <= int(digits[12:14]) <= 31:
+                return m.group(0)
+            return m.group(0)[:m.start(1) - m.start(0)] + \
+                ("X" * len(digits)) + m.group(0)[m.end(1) - m.start(0):]
+        patterns.append((
+            re.compile(
+                r'(?:' + '|'.join(re.escape(m) for m in _ctx_markers) + r')'
+                r'\s*[:：]?\s*(?<!\d)(\d{16,19})(?!\d)',
+                re.IGNORECASE
+            ),
+            _bank_card_sub
+        ))
+    # 无上下文兜底（超长纯数字）**刻意不启用**：
+    #   开启开关后仍不得脱敏无上下文的裸数字串（订单号 / 流水号 / 账号误伤）。
     # patterns.append((
-    #     re.compile(
-    #         r'(?:' + '|'.join(re.escape(m) for m in ctx_markers) + r')'
-    #         r'\s*(\d{16,19})',
-    #         re.IGNORECASE
-    #     ),
-    #     rep.get("BANK_CARD", "XXXXXXXXXXXXXXXX")
-    # ))
-    # 无上下文兜底：超长纯数字（可能是账号）
-    # patterns.append((
-    #     re.compile(r"\b\d{16,19}\b"),
+    #     re.compile(r"(?<!\d)\d{16,19}(?!\d)"),
     #     rep.get("BANK_CARD", "XXXXXXXXXXXXXXXX")
     # ))
 
@@ -2456,7 +2509,7 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
         re.compile(r"0\d{2,3}-\d{7,8}"),
         rep.get("PHONE", "0XX-XXXXXXXX")
     ))
-    # R-F（Issue #5）：无分隔紧凑固话（如"方培培037185519208"，姓名与号码
+    # R-F（Issue #5）：无分隔紧凑固话（如"方宫037185519208"，姓名与号码
     # 无分隔符时区号-号码连写）→ 全遮。10-12位且以0开头（0+区号2-3位+号码7-8位），
     # 前后边界阻止匹配长数字串（身份证/账号）的片段
     patterns.append((
@@ -3418,9 +3471,9 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
     # -----------------------------------------------------------------------
     # 【问题】D-4 把「运营部」这类通用机构词改为**保留原文**后，
     # 姓名通道的左边界（「前一字不得为汉字」）不再成立：
-    #     "运营部韩慧丽向部门领导汇报"
-    # 整改前 "运营部" 被脱敏成 XXXX（ASCII），边界成立 → 韩慧丽被脱敏；
-    # 整改后 "运营部" 保留 → 边界失效 → **韩慧丽漏脱**（金标回归）。
+    #     "运营部李庄向部门领导汇报"
+    # 整改前 "运营部" 被脱敏成 XXXX（ASCII），边界成立 → 李庄被脱敏；
+    # 整改后 "运营部" 保留 → 边界失效 → **李庄漏脱**（金标回归）。
     #
     # 【解法】把「保留的通用机构词」当作**边界豁免点**：
     # 其后紧跟的 2-3 字若具备**强**姓名证据（D16 精确全名 / 通用人名词典），
@@ -3460,7 +3513,7 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
     # D16 精确层的 pattern **延后**到 S2 名单块救援之后再 append。
     # 原因：S2 的证据是「块内含 D16 已确认真名」；若 D16 先跑，
     # 块内确认真名已被替换成 XXX → 救援信号自我销毁 → 名单块整块漏脱。
-    # 典型残留：`郑云、杨瑜` → `XXX、杨瑜`（杨瑜未脱敏）。
+    # 典型残留：`戴侯呼、杨瑜` → `XXX、杨瑜`（杨瑜未脱敏）。
     # D16 只做「文本精确匹配」，延迟 append 不影响其判定逻辑。
 
     # Python 3.9 不支持变长 lookbehind，移除 excluded 检查
@@ -3522,7 +3575,7 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
     #
     #   但排在前面会带来第二个问题：D16 精确层的右边界是 `(?![a-zA-Z0-9])`，
     #   而替换占位符 `XXX` 恰好是 ASCII 字母 → 若把非 D16 项替换成 XXX
-    #   且紧贴保留的 D16 名（`郑云XXX`），D16 层就再也匹配不到「郑云」，
+    #   且紧贴保留的 D16 名（`戴侯呼XXX`），D16 层就再也匹配不到「戴侯呼」，
     #   实测金标保留率从 88.7% 掉到 63.7%。
     #
     #   **解法：块内所有项统一替换**，不把 D16 项留给精确层。
@@ -3540,8 +3593,8 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
     #   后果是本规则赖以成立的「块内一致性证据」整体失效：
     #     S2「块内含 D16 确认真名」退化为「该单项是否在 D16」
     #     S4「块内每一项都符合严格形态」退化为「该单项符合即可」
-    #   实测症状：真实文档中「王松/吴学亮/叶新林/马娟」这类名单，
-    #   叶新林（D16 确认真名）反而因块只捕获到「叶新林/」而漏脱。
+    #   实测症状：真实文档中「叶庄戚/廖商滕/张季巫/马娟」这类名单，
+    #   张季巫（D16 确认真名）反而因块只捕获到「张季巫/」而漏脱。
     #   修正：改为**真正捕获**整块，块内一致性判据才真正生效。
     _list_block_re = re.compile(
         rf'(?<![a-zA-Z0-9])'
@@ -3559,7 +3612,7 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
         天然不成立——名单块本身就是「多个词用顿号并列」，
         整体命中必然「横跨在两个词的边界上」，
         于是整块（含其中的真名）被一并放弃：
-          「张惠蓉、郭艳丹、郑纯改」→ G7 误判 → 整块保留 → 3 字真名全部漏脱。
+          「张惠蓉、郭艳丹、汤藏倪改」→ G7 误判 → 整块保留 → 3 字真名全部漏脱。
         故改为**逐项**判定：块内相邻项之间是顿号（列表分隔符，非词边界），
         只有块首项的左邻、块末项的右邻才参与边界对判定。
         """
@@ -3705,7 +3758,7 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
 
     # D16 精确层（延后到 S2 之后 append，理由见上方 S2 注释）
     # 长名优先（降序），确保复姓等长名不被短名截断
-    # 边界：排除 ASCII/数字前后跟随；允许中文跟随（如"邹阳和陈黎"）
+    # 边界：排除 ASCII/数字前后跟随；允许中文跟随（如"申屠庄边和华訾"）
     #
     # D16-P 占位名层（Issue #51，真实业务语料实测）：
     #   真实业务文档里存在**占位人名**「张三」「李四」「王五」「赵六」等，
@@ -3728,11 +3781,11 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
         #
         # 原边界 `(?<![a-zA-Z0-9])(?:...)(?![a-zA-Z])` 把「ASCII/数字 + 姓名」
         # 形态整类拦掉。真实文档里这类形态极常见（表格里姓名紧贴系统代号/人数）：
-        #   IDATA-BDS季海涛 / FB-APPSVR卫海啸 / 研发组11张海翔 / OF-BANK赵乐品
+        #   IDATA-BDS崔谌 / FB-APPSVR卫海啸 / 研发组11谭葛薛 / OF-BANK赵乐品
         # 实测导致 119 份文档中多条**库内确认真名**漏脱。
         #
         # 但**不能无差别放宽**：把左边界改成「不排除 ASCII/数字」会让
-        # 「组余翔」「宋广举」这类「紧跟汉字的库内名」漏脱（实测多漏 8 个）。
+        # 「组黄温姜」「方蒌车」这类「紧跟汉字的库内名」漏脱（实测多漏 8 个）。
         #
         # 【分层判据】按名字长度分别定边界——因为**误伤风险随长度递减**：
         #   2 字名（1990 条）：短，最容易是常用词的一部分（"白天"/"叶子"/"单元"）
@@ -3751,22 +3804,22 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
         #
         # 【缺陷现象】
         # 2 字层原在前，导致**库内确有更长全名**时被 2 字名抢先命中、输出残缺：
-        #   「郑安琪」→ 「郑XXX」（而「郑安琪」就在 D16 库里）
-        #   「孙安琪」→ 「孙XXX」
-        # 实测 D16 库内共 **33 个 2 字名是更长库内名的后缀**（如 安琪←郑安琪、
-        # 成文←杨成文、明辉←张明辉、李军←郭李军…），这 33 个二字名全部存在该截断。
+        #   「杨隋朴」→ 「郑XXX」（而「杨隋朴」就在 D16 库里）
+        #   「孙石郇」→ 「孙XXX」
+        # 实测 D16 库内共 **33 个 2 字名是更长库内名的后缀**（如 石郇←杨隋朴、
+        # 黄阚←马奚扈、宋虞褚←李骆谭、李訾宫←李匡…），这 33 个二字名全部存在该截断。
         #
         # 【根因】
         # 两层是**独立正则 + 顺序 sub**（不是单层 alternation），
         # 因此后执行的层无法回收已被前一层替换掉的片段——
-        # 2 字层先执行时，「郑安琪」先被切成「郑」+「安琪」，
-        # 3 字层再执行时文本里已无「郑安琪」可匹配。
+        # 2 字层先执行时，「杨隋朴」先被切成「郑」+「石郇」，
+        # 3 字层再执行时文本里已无「杨隋朴」可匹配。
         #
         # 【修复：长名层先执行】
         # 两层各自**保留原有边界语义**（2 字层左边界严格 / 3 字层左边界放宽，
         # 见 #49 P1-I 的实测依据），只调换执行顺序 →
-        # 「郑安琪」由 3 字层整体命中 → 「XXX」，
-        # 而「组余翔」「宋广举」类（2 字层严格左边界的守卫场景）行为不变。
+        # 「杨隋朴」由 3 字层整体命中 → 「XXX」，
+        # 而「组黄温姜」「方蒌车」类（2 字层严格左边界的守卫场景）行为不变。
         #
         # 【实测影响（2026-11-03，完整生产管线）】
         #   102 通用语料改动 0 → 0（零变化）
@@ -3778,7 +3831,7 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
         # 实测该方案会把 3 字层的宽松左边界也套到 2 字名上
         # （原 2 字层左边界 `(?<![a-zA-Z0-9])` 严格、3 字层 `(?<![\u4e00-\u9fa5])` 宽松，
         # 两者语义不同、不可合并），实测会丢掉
-        # 「FB-APPSVR卫海啸」「研发组11张海翔」等 **ASCII/数字前缀** 的召回 ——
+        # 「FB-APPSVR卫海啸」「研发组11谭葛薛」等 **ASCII/数字前缀** 的召回 ——
         # 那正是 #49 P1-I 分层要保住的能力，故不采用。
         if _long_names:
             # 3 字及以上：左边界允许 ASCII/数字/标点，只排除紧跟汉字
@@ -3790,9 +3843,9 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
             # 【缺陷现象】
             # 3 字及以上库内真名的左边界为 `(?<![\u4e00-\u9fa5])`（左边不能是汉字），
             # 而真实文档中人名几乎总是跟在汉字后：
-            #   「…统一支付收单平台林传宇零售金融部…」「…数据仓库高项韬计划财务部…」
+            #   「…统一支付收单平台林传宇零售金融部…」「…数据仓库杨皇计划财务部…」
             # → 整串漏匹配 → 随后被 2 字名层 / 通用规则抢先命中 →
-            #   「林传宇」漏脱（人工标准版整段遮盖）、「高项韬」只被遮成「项韬」
+            #   「林传宇」漏脱（人工标准版整段遮盖）、「杨皇」只被遮成「项韬」
             #   （3 字人名的**部分遮盖**，见 Issue #80）。
             #
             # 【为什么 3 字可以放宽、2 字不放宽】
@@ -3974,7 +4027,7 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
     #   会误伤真实姓名（如「王根利」的「根」在 D16 名字位仅出现 3 次）。
     #   实测：S1 严闸门 + S3 全池 → 金标 92%、库外 98%、通用语料误伤仅 12。
 
-    # 规则C-1：半角冒号后姓名（如"联系人:方培培"）
+    # 规则C-1：半角冒号后姓名（如"联系人:方宫"）
     # 全角冒号已由 Rule C 处理；半角冒号(:)ASCII 不在 [\u4e00-\u9fa5] 范围，需单独处理
     # R-F（Issue #5）：右边界同步移除
     patterns.append((
@@ -3988,7 +4041,7 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
     #
     # 【D-1 整改（Issue #57）】恢复 `{1,3}` 贪婪量词：
     #   整改前本规则只吃「姓 + 1 个名字汉字」，导致全角冒号场景的**三字名**
-    #   被截断成「XXX + 尾字」（"负责人：蔡昀煜" → "负责人：XXX煜"）——
+    #   被截断成「XXX + 尾字」（"负责人：蔡阚渠" → "负责人：XXX煜"）——
     #   残留的尾字能与人名库反查，等同未脱敏（隐蔽型合规事故）。
     #   半角冒号规则C-1 与介词规则D 一直用 `{1,3}`，三条并列规则口径必须一致。
     #
@@ -4121,6 +4174,16 @@ def _get_pattern_groups() -> Tuple[List[Tuple[re.Pattern, str]], List[Tuple[re.P
 
 def _label_for_replacement(replacement: str) -> str:
     """按占位符内容归类计数标签（与 REDACTION_LABELS 中文标签一致）。"""
+    # 【Issue #98】银行卡号占位符：形如「账号XXXXXXXXXXXXXXXX」（保留关键词前缀，
+    #   仅遮盖数字部分）。须在通用「XX 开头 → 地址」判定**之前**识别，
+    #   否则会落进「地址」类目，与标签表 ⇔ 生效规则的一致性要求相悖。
+    if _bank_card_enabled():
+        # 仅认「保留了关键词前缀 + 16-19 位 X」的形态（银行卡规则的产出）。
+        # 纯 18 位 X（身份证占位符）不含前缀，不在此命中——否则会把身份证
+        # 归类错，并污染手机/身份证的计数口径。
+        m = re.match(r'^[^0-9X]+X{16,19}$', replacement)
+        if m:
+            return "银行卡号"
     if "YYYY" in replacement or "MM" in replacement or "DD" in replacement:
         return "日期"
     if "@" in replacement:
@@ -4136,10 +4199,14 @@ def _label_for_replacement(replacement: str) -> str:
     if replacement.startswith("0XX"):
         return "固话"
     # 长串全X（手机号 11位、身份证 18位、银行卡 16位等）→ 不归"地址"
+    # 【Issue #98】银行卡占位符（默认 16 位 X）须单独归类为「银行卡号」，
+    #   否则开启 enable_bank_card 后计数口径会落进「手机」类目，
+    #   与「标签表条目 ⇔ 生效规则严格一致」的要求相悖。
+    if replacement == "XXXXXXXXXXXXXXXX" and _bank_card_enabled():
+        return "银行卡号"
     if (replacement.startswith("XXXXX") and replacement.isdigit()) or replacement in (
             "XXXXXXXXXXX",    # 手机
             "XXXXXXXXXXXXXXXXXX",  # 身份证
-            "XXXXXXXXXXXXXXXX",    # 银行卡
     ):
         return "手机"
     if replacement.startswith("XX"):
@@ -4277,7 +4344,7 @@ def _get_role_conjunction_re() -> re.Pattern:
     cfg = _load_config()
     sp = cfg.get("surname_pool", "")
     if not sp:
-        sp = "赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜阮蓝闵席季麻强贾路娄危江童颜郭梅盛林刁钟徐骆高夏蔡田樊胡凌霍虞万支柯昝管卢莫经房裘缪干解应宗丁宣邓单洪包诸左石崔吉钮龚林门龙段郑孔牛童浦施零厉付肖闫覃刘"
+        sp = "赵钱孙杨戈藏吴郑王冯陈褚卫蒋沈曾符朱秦尤许何吕施张孔曹严华金魏陶姜戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜阮蓝闵席季麻强贾路娄危江童颜郭梅盛林刁钟徐骆高夏蔡田樊胡凌霍虞万支柯昝管卢莫经房裘缪干解应宗丁宣邓单洪包诸左石崔吉钮龚林门龙段郑孔牛童浦施零厉付肖闫覃刘"
     # M9（Issue #49）：载入期清洗，剔除标点/符号类污染
     np_chars = _get_name_pool_chars(cfg)
     # 【关键修复（批次二 G7 回归暴露）】
@@ -4486,8 +4553,8 @@ def _find_name_spans(text: str, start: int, end: int) -> List[Tuple[int, int]]:
     """在 text[start:end) 内查找具备 L1 证据的姓名片段（最长优先）。
 
     【为什么要扫描子串而不是整块】
-    槽位内容常带尾随虚词（「王健负责」「张三的培训」），整块判定会把
-    真名和虚词混在一起判不出证据；按子串扫描则能定位到「王健」本身。
+    槽位内容常带尾随虚词（「王郜徐负责」「张三的培训」），整块判定会把
+    真名和虚词混在一起判不出证据；按子串扫描则能定位到「王郜徐」本身。
     """
     spans: List[Tuple[int, int]] = []
     i = start
@@ -4566,7 +4633,7 @@ def _make_colon_name_repl(mask: str):
 
     例：
       "组长：樊霖副组长" → "组长：XXX副组长"
-      "负责人：蔡昀煜"    → "负责人：XXX"
+      "负责人：蔡阚渠"    → "负责人：XXX"
       "组长：李经理"      → "组长：XXX"（姓氏+职务整体遮盖，避免尾字泄漏）
 
     【为什么不是「回退 1 字」】
@@ -4602,7 +4669,7 @@ _ROLE_NAME_RE = re.compile(
     + "|".join(re.escape(k) for k in _ROLE_KEYWORDS)
     + r")[:：\s]*)([\u4e00-\u9fa5]{2,4})(?![\\u4e00-\u9fa5\d])"
 )
-# 3. 调整记录句式（无角色前缀）："将刘利坤、杨磊加入安全测试组"
+# 3. 调整记录句式（无角色前缀）："将刘利坤、尚朴匡加入安全测试组"
 # 动词放在捕获组内，保证 m.group(1) 总是全匹配
 _ADJUST_RECORDS_RE = re.compile(
     r"将([\u4e00-\u9fa5]{2,4}(?:[、，][\u4e00-\u9fa5]{2,4})*(?:加入|调入|调整至|调整到))"
@@ -4660,7 +4727,7 @@ def _apply_role_context_pass(text: str, counts: Dict[str, int]) -> str:
     2. 角色前缀+中文姓名捕获（token 完整性断言防"天阳宏业7人"误伤）：
        "核心业务组：蔡元龙" → "核心业务组：XXX"
     3. 调整记录句式（无角色前缀也可脱）：
-       "将刘利坤、杨磊加入安全测试组" → "将XXX、XXX加入安全测试组"
+       "将刘利坤、尚朴匡加入安全测试组" → "将XXX、XXX加入安全测试组"
     """
     if not text or not isinstance(text, str):
         return text
@@ -4704,16 +4771,16 @@ def _apply_role_context_pass(text: str, counts: Dict[str, int]) -> str:
             return m.group(0)[:0 - len(m.group(1))] + "XXX"
         new_line = _ROLE_NAME_RE.sub(_role_repl, line)
         # 三件套之二：调整记录句式（无角色前缀也可脱）
-        # 形态："将刘利坤、杨磊加入安全测试组" → "将XXX、XXX加入安全测试组"
+        # 形态："将刘利坤、尚朴匡加入安全测试组" → "将XXX、XXX加入安全测试组"
         # 策略：匹配"将...动词"，在替换函数中只替换姓名，保留动词
         def _adjust_repl(m: re.Match) -> str:
             counts["姓名"] = counts.get("姓名", 0) + 1
-            matched_text = m.group(0)  # e.g. "将刘利坤、杨磊加入安全测试组"
+            matched_text = m.group(0)  # e.g. "将刘利坤、尚朴匡加入安全测试组"
             for verb in ("加入", "调入", "调整至", "调整到"):
                 vi = matched_text.find(verb)
                 if vi >= 0:
                     # 提取"将"之后、动词之前的姓名段（去掉开头的"将"）
-                    names_sub = matched_text[2:vi]  # "刘利坤、杨磊"
+                    names_sub = matched_text[2:vi]  # "刘利坤、尚朴匡"
                     n_names = names_sub.count("、") + 1
                     names_replaced = "、".join(["XXX"] * n_names)
                     # 重建：保留"将"+替换后姓名段+动词+后缀
@@ -5092,8 +5159,8 @@ _NARRATIVE_SINGLE_SUFFIXES = frozenset({"总"})
 _NARRATIVE_SUFFIX_NEXT_GUARDS = {("委员", "会"), ("理事", "会")}
 
 # 姓名字尾字 + 职务后缀 组成的**词**（不是「人名 + 职务」）——必须排除。
-# 真实语料实测点（G7）："各条线执行人员提供执行数据，张瑜汇总，在决策会…"
-#   D-10 把「张瑜汇」当成名字、把「总」当成职务后缀 → 遮成 "XXX总"，
+# 真实语料实测点（G7）："各条线执行人员提供执行数据，刘巩敖汇总，在决策会…"
+#   D-10 把「刘巩敖汇」当成名字、把「总」当成职务后缀 → 遮成 "XXX总"，
 #   把"汇总"拦腰切坏。此处按「字尾 + 单字后缀」成词表拦截。
 _NARRATIVE_NAME_TAIL_WORD_GUARDS = {
     ("汇", "总"),   # 汇总
@@ -5200,7 +5267,7 @@ def _apply_narrative_title_pass(text: str, counts: Dict[str, int]) -> str:
             nxt = line[m.end("suffix")] if m.end("suffix") < len(line) else ""
             if (suffix, nxt) in _NARRATIVE_SUFFIX_NEXT_GUARDS:
                 continue
-            # 「字尾 + 后缀」成词排除（汇总 / 总结）——"张瑜汇总"不是"张瑜 + 总"
+            # 「字尾 + 后缀」成词排除（汇总 / 总结）——"刘巩敖汇总"不是"刘巩敖 + 总"
             if (name[-1], suffix) in _NARRATIVE_NAME_TAIL_WORD_GUARDS:
                 continue
             # 纯职务标签（"各条线副行长"）→ 保留
@@ -5328,8 +5395,8 @@ def find_entity_span(text: str, snippet: str, offset: int = 0) -> Tuple[Optional
 # 扩散策略：冒号后捕获所有 2-4 字姓名块（顿号分隔），批量替换为 XXX
 #
 # 示例：
-#   "核心组：蔡新发、张瑜、李明" → "核心组：XXX、XXX、XXX"
-#   "项目经理：王健负责"        → "项目经理：XXX负责"（无顿号，单名保留冒号后）
+#   "核心组：蔡新发、刘巩敖、梁贲邬" → "核心组：XXX、XXX、XXX"
+#   "项目经理：王郜徐负责"        → "项目经理：XXX负责"（无顿号，单名保留冒号后）
 # ---------------------------------------------------------------------------
 
 # 角色锚点正则：关键词 + 冒号（捕获冒号后的内容）
@@ -5560,7 +5627,7 @@ def _get_org_generic_name_ctx():
     words = set((cfg.get("org_name_rules") or {}).get("generic_words") or [])
     # D-8（Issue #64）：通用部门名（机构实体词表）同样「保留原文」，
     # 同样需要作为姓名通道的**左边界豁免点**——
-    # 否则「运营管理部韩慧丽」这类「机构词 + 紧邻人名」会漏脱。
+    # 否则「运营管理部李庄」这类「机构词 + 紧邻人名」会漏脱。
     words |= set(_get_org_entity_words())
     if not words:
         _ORG_GEN_NAME_CTX = (None, set(), set())
@@ -5570,7 +5637,7 @@ def _get_org_generic_name_ctx():
                for w in sorted(words, key=len, reverse=True)]
     # D-7（Issue #64）：白名单机构实体被整段脱敏后，其**脱敏形态**
     #   （哨兵 + ORG 占位符 + 哨兵）同样充当人名边界豁免点——
-    #   否则「郑侃营运管理部钱媛」中的「钱媛」会因紧邻 ASCII 占位符
+    #   否则「唐郎骆营运管理部钱媛」中的「钱媛」会因紧邻 ASCII 占位符
     #   而失去左边界 → 人名漏脱（实测 G3 语料 34 处「营运管理部 + 人名」）。
     d7_rules = _get_org_entity_layer_rules()
     if d7_rules.get("enable") and (d7_rules.get("entity_whitelist") or []):
@@ -5589,9 +5656,9 @@ def _apply_org_generic_name_pass(text: str, counts: Dict[str, int]) -> str:
 
     【问题】D-4 把「运营部」这类通用机构词改为**保留原文**后，姓名通道的
     左边界（「前一字不得为汉字」）不再成立：
-        "运营部韩慧丽向部门领导汇报"
-    整改前 "运营部" 被脱敏成 XXXX（ASCII），边界成立 → 韩慧丽被脱敏；
-    整改后 "运营部" 保留 → 边界失效 → **韩慧丽漏脱**（金标回归）。
+        "运营部李庄向部门领导汇报"
+    整改前 "运营部" 被脱敏成 XXXX（ASCII），边界成立 → 李庄被脱敏；
+    整改后 "运营部" 保留 → 边界失效 → **李庄漏脱**（金标回归）。
 
     【解法】把「保留的通用机构词」当作**边界豁免点**：其后紧跟的 2-3 字
     若具备**强**姓名证据（D16 精确全名 / 通用人名词典），则整段脱敏。
@@ -5662,10 +5729,10 @@ def _apply_anchor_expand_pass(text: str, counts: Dict[str, int]) -> str:
     两者不同量级，缺省值倒向可追溯的一侧。
 
     示例：
-      "核心组：蔡新发、张瑜、李明" → "核心组：XXX、XXX、XXX"
+      "核心组：蔡新发、刘巩敖、梁贲邬" → "核心组：XXX、XXX、XXX"
       "组长：孙海刚、毛月珍"      → "组长：XXX、XXX"
       "副组长：各条线副行长、总监" → 原样保留
-      "组长张斌负责"              → 由 _apply_role_context_pass 处理（已有规则）
+      "组长刘费商负责"              → 由 _apply_role_context_pass 处理（已有规则）
     """
     if not text or not isinstance(text, str):
         return text
@@ -5677,7 +5744,7 @@ def _apply_anchor_expand_pass(text: str, counts: Dict[str, int]) -> str:
 
         def _anchor_repl(m: re.Match) -> str:
             prefix = m.group(1)  # e.g. "核心组："
-            rest = m.group(2)    # e.g. "蔡新发、张瑜、李明"
+            rest = m.group(2)    # e.g. "蔡新发、刘巩敖、梁贲邬"
 
             # ---- 槽位内容分型：逐条目判定应脱敏的区间 ----
             spans: List[Tuple[int, int]] = []
@@ -5805,7 +5872,7 @@ def _apply_common_name_dict_pass(text: str, counts: Dict[str, int]) -> str:
 
     【执行时机】
     在**姓名规则组之前**执行——本层是「库外补位」，不应被 D16 层的
-    2 字名截断行为抢先（如「韩梅梅」会被 D16 的「梅梅」截成「韩XXX」）。
+    2 字名截断行为抢先（如「韩韦盘渠」会被 D16 的「韦盘渠」截成「韩XXX」）。
     本层先整体脱敏后，残余文本交由 D16 与其它规则层处理。
 
     【守卫链】
@@ -5840,7 +5907,7 @@ def _apply_common_name_dict_pass(text: str, counts: Dict[str, int]) -> str:
         # 常用词覆盖保护（Issue #49）
         if _is_protected_by_common_word(out, start, end):
             continue
-        # 独立成词豁免（Issue #49：「叶子」豁免，「叶子涵」真名优先）
+        # 独立成词豁免（Issue #49：「叶子」豁免，「端木郦别游麦皮」真名优先）
         if _is_protected_by_standalone_exempt(out, start, end):
             continue
         # R-㊷ 业务词保护守卫（G1/G2/G3）
@@ -5859,14 +5926,14 @@ def _apply_common_name_dict_pass(text: str, counts: Dict[str, int]) -> str:
 # D-5（Issue #60 方案 2）：角色槽位内姓名强判别
 #
 # 【问题一：低频生僻字系统性漏脱】
-#   「李熔 / 王谧 / 成葭 / 刘兆缋」的名字位字在 D16 库与名字位字频中均为 0，
+#   「汪瞿 / 苏秦 / 林冼 / 刘阚怯」的名字位字在 D16 库与名字位字频中均为 0，
 #   L1 证据层（#58 落地）判不出证据 → 槽位内不脱敏。
 #
 # 【问题二：槽位正则的右边界断言存在字符类转义缺陷】
 #   `_ROLE_NAME_RE` 的断言写作 `(?![\\u4e00-\\u9fa5\\d])`，
 #   在 Python re 中被解析为「0x30–U+9FA5 的连续区间」，
 #   于是槽位姓名后紧跟「、」「，」时断言失败，
-#   整条名单（"负责人：李熔、王谧"）一条都不脱敏。
+#   整条名单（"负责人：汪瞿、苏秦"）一条都不脱敏。
 #
 # 【方案】
 #   槽位语义本身就是强证据：角色锚点之后的条目若为 2–4 字汉字串，
@@ -5930,7 +5997,7 @@ def _slot_item_name_span(item: str) -> Optional[Tuple[int, int]]:
       ③ 非通用词 / 业务词 / 豁免词 / 整词保护表命中；
       ④ 尾字非行政/机构后缀（"海淀区"/"营业部" 保留）；
       ⑤ 姓氏起点（支持复姓）——这是把「像人名」与「是业务词」分开的关键约束；
-      ⑥ 「人名 + 职务」混合形态只脱敏人名部分（"李明组长" → "XXX组长"）。
+      ⑥ 「人名 + 职务」混合形态只脱敏人名部分（"梁贲邬组长" → "XXX组长"）。
     """
     if not item or not (2 <= len(item) <= 4):
         return None
@@ -5965,7 +6032,7 @@ def _slot_item_name_span(item: str) -> Optional[Tuple[int, int]]:
 def _apply_slot_strong_name_pass(text: str, counts: Dict[str, int]) -> str:
     """D-5（Issue #60 方案 2）：角色槽位内姓名强判别。
 
-    必须在**姓名规则组之前**执行——否则「刘兆缋」会先被规则切成
+    必须在**姓名规则组之前**执行——否则「刘阚怯」会先被规则切成
     「刘兆」而留下残尾「缋」（部分脱敏残留）。
     """
     if not text or not isinstance(text, str):
@@ -6009,14 +6076,14 @@ def _apply_slot_strong_name_pass(text: str, counts: Dict[str, int]) -> str:
 # 【为什么单独开一路】
 # D16 精确全名层对 3 字及以上名字使用左边界 `(?<![\u4e00-\u9fa5])`
 # （只排除「紧跟汉字」，见 #49 P1-I 实测依据），因此
-#     "该文件由蔡昀煜签署"  ← 「由」是汉字 → 左边界不成立 → 不脱敏
-# 这条边界对「库内 7398 个常见全名」是必要的（防 "组余翔" 类误伤），
+#     "该文件由蔡阚渠签署"  ← 「由」是汉字 → 左边界不成立 → 不脱敏
+# 这条边界对「库内 7398 个常见全名」是必要的（防 "组黄温姜" 类误伤），
 # 但对 `extra_name_list` 里**人工确知的真实姓名**不适用——
 # 这些名字本身就是人名，前后带汉字完全正常。
 #
 # 【口径】
 #   ① 只对 `config.extra_name_list` 中的条目生效（人工确认清单）；
-#   ② 边界：**允许**中文相邻（"该文件由蔡昀煜签署" 必须命中），
+#   ② 边界：**允许**中文相邻（"该文件由蔡阚渠签署" 必须命中），
 #      仅排除紧邻 ASCII 字母（避免命中拼音串内部）；
 #   ③ 长度降序（长名先匹配，避免截断）。
 # 零误伤风险：清单条目均为确认真名，其字符组合（含熔/谧/葭/缋/钊/瑜/晔等
@@ -6050,7 +6117,7 @@ def _get_extra_name_re() -> Optional[re.Pattern]:
 #   3 字真名被切成「前 2 字 + 残尾」：
 #     「资产合作管理部彭圣草改造13A128」→「XXX草改造13A128」
 #     「营运管理部蒋新蕊下线23B38」→「XXX蕊下线23B38」
-#     「计划财务部陈韬、林秀萍、邱虹淋改造」→「XXX、XXX、XXX淋改造」
+#     「计划财务部谭托、林秀萍、邱虹淋改造」→「XXX、XXX、XXX淋改造」
 #   残尾单字可与人名库反查，等同未脱敏（#57 口径）。
 #
 # 【根因】
@@ -6109,7 +6176,7 @@ _NAME_ATOMIC_ANCHOR_CACHE: Optional[tuple] = None
 #   - 「组员」：G7 平安信用卡投产方案的作战单元表里，
 #     「组员：」后面的名单是**真实人名清单**的标准版口径（整段 XXX），
 #     但「组员」不在 _NAME_GATE_ANCHORS 中 → 槽位证据缺失 →
-#     块内 3 字名（余路路 / 张瓞引 / 吴佳翌）被 2 字层截断。
+#     块内 3 字名（张芦别 / 张瓞引 / 吴佳翌）被 2 字层截断。
 #   - 「副组长」：现有锚点表里的「组长」在「副组长：」语境下会被
 #     `rest[-1] in " \t　:："` 守卫拒掉（rest = 「副」不是分隔符），
 #     导致副组长名单整体失去槽位证据。
@@ -6192,7 +6259,7 @@ def _atomic_name_span(text: str, idx: int, freq: Dict[str, int],
     n = len(text)
     # 【Issue #80 补强·复姓姓名】
     # 复姓（皇甫 / 上官 / 诸葛 …）是 **2 字姓氏**，其后的名字位最多 2 字，
-    # 故整名可达 **4 字**。若不识别复姓，单字扫描会把「皇甫义楠」切成
+    # 故整名可达 **4 字**。若不识别复姓，单字扫描会把「林别」切成
     # 「皇甫义」+「楠」→ 留下 1 字残尾（正是 #80 的「部分遮盖」形态），
     # 且遮盖后 D16 层的 4 字全名匹配被破坏 → 整名漏脱。
     for cs in _NAME_GATE_COMPOUND_SURNAMES:
@@ -6257,7 +6324,7 @@ def _atomic_prefix_is_slot(text: str, start: int) -> bool:
         #   （「4.5\n研发支持组\n组长：…」「…\n组员：…」）。
         #   原集合只有空格/制表/冒号 → 锚点位于行首（行首锚点的前一个
         #   字符是 '\n'）时槽位证据被判否 → 整行名单失去「列表一致性」证据，
-        #   块内 3 字名被 2 字层截断（余路路 → XX路）。
+        #   块内 3 字名被 2 字层截断（张芦别 → XX路）。
         #   换行同样是合法字段分隔符，纳入后名单块证据恢复。
         if not rest or rest[-1] in " \t　:：\n\r":
             return True
@@ -6305,7 +6372,7 @@ def _atomic_block_pass(text: str, counts: Dict[str, int], surnames: set,
     该项就会从块内「掉出去」——块被截断成前半截，块内其余项失去
     「列表一致性」证据；而本通道一旦遮了前半截，后面的 S2 / S4 名单块
     规则也因结构被破坏而无法再兜住后半截 → 出现**名单块尾部漏脱**
-    （实测：G7「副组长：张斌、俞如忠、储量」→ 储量漏脱）。
+    （实测：G7「副组长：刘费商、俞如忠、储量」→ 储量漏脱）。
     故块内项的识别放宽到**全姓氏集**；是否遮盖仍由
     「块内含 3 字姓名 + 槽位证据 + 逐项护栏」三重条件决定。
     """
@@ -6319,7 +6386,7 @@ def _atomic_block_pass(text: str, counts: Dict[str, int], surnames: set,
     #   全姓氏集里混着「务 / 臣 / 祖 / 皮 …」等**常用汉字**，
     #   它们在句中多作普通词（「财务」「任务」），若无条件放宽，
     #   贪婪扫描会切出「务部黄」这种跨词片段（务+部+黄 全在名字池），
-    #   既吞掉真名（陈韬被切成「务部陈」）又有误遮部门名的风险。
+    #   既吞掉真名（谭托被切成「务部陈」）又有误遮部门名的风险。
     #   文档内低频（≤ _NAME_ATOMIC_RARE_TAIL_MAX 次）把这批字挡在外面：
     #   「务」在业务文档里高频出现 → 不放宽；「巢 / 储」低频 → 放宽。
     extra_relaxed = {
@@ -6333,8 +6400,8 @@ def _atomic_block_pass(text: str, counts: Dict[str, int], surnames: set,
         # 【Issue #80 补强·机构词尾字守卫】
         # 低频姓氏若**紧跟机构后缀字**（部 / 处 / 室 / 科 / 组 / 队 …），
         # 它更可能是机构名的一部分而不是姓：
-        #   「财务部陈韬」→ 「务」被当作姓 → 切出「务部陈」（跨词片段），
-        #   既吞掉真名（陈韬）又有误遮部门名的风险。
+        #   「财务部谭托」→ 「务」被当作姓 → 切出「务部陈」（跨词片段），
+        #   既吞掉真名（谭托）又有误遮部门名的风险。
         # 该守卫**只作用于低频放宽姓氏**（闸门已放行的姓氏不受影响），
         # 避免误伤真实姓名中的同名用字。
         if (text[i] in extra_relaxed and i + 1 < n
@@ -6345,7 +6412,7 @@ def _atomic_block_pass(text: str, counts: Dict[str, int], surnames: set,
             span = _atomic_name_span(text, i, freq, relaxed, pool, bigrams)
             if span:
                 # 名单项不会跨过分隔符：区间右边界收敛到下一个分隔符，
-                # 避免「黄钰、张俊杰」被贪婪读成「黄钰张」。
+                # 避免「雷曾、邵皇艾」被贪婪读成「雷曾张」。
                 limit = i
                 while limit < n and not _atomic_is_sep(text[limit]):
                     limit += 1
@@ -6386,7 +6453,7 @@ def _atomic_block_pass(text: str, counts: Dict[str, int], surnames: set,
         # 「至少一项是 **3 字姓名**（strict-3 池内尾字 或 candidate 非池尾字）」。
         #
         # 放宽的理由：S2 / S4 名单块规则的「项形态」上限是 2 字，
-        # 遇到 3 字项时块正则只吃到前 2 字 → `余路路` 变成 `XX路`、
+        # 遇到 3 字项时块正则只吃到前 2 字 → `张芦别` 变成 `XX路`、
         # `张瓞引` 变成 `XXX引`——正是 #80 记录的「名单块 3 字项只遮前 2 字」。
         # 由于块内各项已被判定为姓名形态（姓氏 + 池内字），且有
         # 「列表一致性」证据（前后相邻项同为姓名），整块按 3 字粒度遮盖
@@ -6636,7 +6703,7 @@ def _get_rare_name_layer(cfg: Optional[Dict] = None) -> Optional[Dict[str, Any]]
     cold_set = set(cold)
     # 名字位可延展字：放行档 + hot/warm 闸门字。
     # 热/温字本身是强名用字证据，允许在「姓 + 生僻字」之后再延展一格，
-    # 避免「李姗姗」被切成「李姗」「何嵘斌」被切成「何嵘」。
+    # 避免「张还索」被切成「李姗」「梁游」被切成「何嵘」。
     ext = "".join(sorted(cold_set | hot | warm))
     ext_set = set(ext)
 
@@ -6723,7 +6790,7 @@ def _apply_rare_name_pass(text: str, counts: Dict[str, int]) -> str:
 
     例：
       "会议纪要 陈鲲 汇报"   →  "会议纪要 XXX 汇报"
-      "由刘兆缋签署"          →  "由XXX签署"
+      "由刘阚怯签署"          →  "由XXX签署"
       "本季度营收增长明显"      →  原样保留（通用词，无生僻名用字）
     """
     if not text or not isinstance(text, str):
@@ -7033,7 +7100,7 @@ def _is_org_layer_combo_span(text: str, start: int, end: int) -> bool:
 
 # 白名单实体的脱敏哨兵：首字符为私用区码位（非 ASCII 字母），
 #   保证「实体前紧邻的人名」右边界仍然成立——
-#   否则「郑侃营运管理部」会产出「郑侃XXXX」，人名因右边界被占位符
+#   否则「唐郎骆营运管理部」会产出「唐郎骆XXXX」，人名因右边界被占位符
 #   打断而漏脱（实测：2 字名规则右边界为 (?!ASCII 字母)）。
 _ORG_LAYER_MASK_OPEN = "\ue004"
 _ORG_LAYER_MASK_CLOSE = "\ue005"
@@ -7512,7 +7579,7 @@ def _is_place_word_in_name_form(text: str, start: int, end: int, word: str) -> b
       D-11 词典词（旭辉 / 连江 / 深圳 / 张江 / 漳平…）本身全部由**名字用字**
       组成，与人名用字高度同形。若不区分「地名用法」与「姓名用法」，
       本通道（执行于姓名通道之前）会把姓名里的词先切掉：
-          '负责人：龚旭辉' → '负责人：龚XX'   （标准版为 '负责人：XXX'）
+          '负责人：周索' → '负责人：龚XX'   （标准版为 '负责人：XXX'）
       真名因此丢失，且占位符形态与标准版不一致。
 
     【判据（三者同时满足才判为姓名）】
@@ -7522,7 +7589,7 @@ def _is_place_word_in_name_form(text: str, start: int, end: int, word: str) -> b
          （姓名片段的名位或结束）。
 
     【为什么 ③ 不要求「后一个字是名字用字」才算数】
-      「负责人：龚旭辉」中「旭辉」已是姓名的后两字（后接串尾），
+      「负责人：周索」中「旭辉」已是姓名的后两字（后接串尾），
       属典型姓名片段；而「旭辉职场A栋六楼」中「旭辉」后接「职」（非名字用字）
       是场地名用法——两者靠 ③ 区分。
 
@@ -7585,7 +7652,7 @@ def _apply_place_site_pass(text: str, counts: Dict[str, int]) -> str:
                 continue
             # ④ 人名形态守卫：「姓 + 词典词」构成姓名时，本通道必须让位给姓名通道。
             #   词典词（如「旭辉」「连江」「深圳」）本身全部由名字用字组成，
-            #   与人名用字高度同形；实测「负责人：龚旭辉」被本通道切成
+            #   与人名用字高度同形；实测「负责人：周索」被本通道切成
             #   「负责人：龚XX」——既非标准版的「XXX」，也丢失了真名。
             #   判据：词典词**全部字符都在名字用字池**、且**紧前一个字是姓氏**、
             #   且**紧后一个字也在名字用字池或为串尾** → 判为姓名片段，跳过。
@@ -7821,8 +7888,8 @@ def _name_guard_sub_counted(pattern: re.Pattern, text: str, replacement: str,
         if _is_protected_by_common_word(m.string, g_start, g_end):
             return m.group(0)
         # 独立成词豁免（Issue #49 复评处置口径：「叶子」独立成词不做姓名脱敏，
-        # 但「叶子涵」作为姓名仍须脱敏）——须排在整词保护表**之前**，
-        # 否则「叶子」若被加入整词保护表，「叶子涵」会被连带放过。
+        # 但「端木郦别游麦皮」作为姓名仍须脱敏）——须排在整词保护表**之前**，
+        # 否则「叶子」若被加入整词保护表，「端木郦别游麦皮」会被连带放过。
         if _is_protected_by_standalone_exempt(m.string, g_start, g_end):
             return m.group(0)
         # R-㊷：业务词保护守卫（G1 跨界 / G2 整体 / G3 指示词）
@@ -7836,7 +7903,7 @@ def _name_guard_sub_counted(pattern: re.Pattern, text: str, replacement: str,
         # Issue #80：名单块类规则（S2 / S4）**豁免块级判定**——
         #   名单块本身就是「多个词用顿号并列」，整体命中必然横跨词边界，
         #   若按整块判定，块内真名会被整块放弃
-        #   （「张惠蓉、郭艳丹、郑纯改」→ 整块保留 → 3 字真名全部漏脱）。
+        #   （「张惠蓉、郭艳丹、汤藏倪改」→ 整块保留 → 3 字真名全部漏脱）。
         #   名单块改为**逐项**判定（见 _wb_block_item_is_misfire）。
         if (not getattr(replacement, "_wb_block_rule", False)
                 and _is_boundary_split_misfire(m.string, m.start(), m.end())):
@@ -7959,17 +8026,17 @@ def apply_redactions_counted(text: str) -> Tuple[str, Dict[str, int]]:
     # 区域检测依赖**原始名单结构**（同构 + 锚点词）。若等到姓名规则跑完再检测，
     # 名单里已脱敏的项变成占位符 XXX，同构性被破坏 → 区域检不出 → 漏网。
     # 实测（平安信用卡 PPT 金标）：规则层跑完后 T2 检出 0 个区域，
-    # 而原始文本上可检出含「王松/吴学亮/叶新林/马娟」的名单段。
+    # 而原始文本上可检出含「叶庄戚/廖商滕/张季巫/马娟」的名单段。
     result = _apply_nc_region_name_pass(result, counts)
 
     # 通用人名词典层（Issue #55）——须在**姓名规则组之前**执行。
     # 本层补齐「孤立 + 库外 + 短名」缺口（如「王明」「张明」「李雷」）。
-    # 置于 D16 之前的原因：D16 的 2 字名层会把「韩梅梅」截成「韩XXX」，
+    # 置于 D16 之前的原因：D16 的 2 字名层会把「韩韦盘渠」截成「韩XXX」，
     # 本层先整体脱敏可避免该类残缺输出。
     result = _apply_common_name_dict_pass(result, counts)
 
     # D-5（Issue #60 方案 2）：角色槽位内姓名强判别
-    # 须在**姓名规则组之前**执行——否则「刘兆缋」会先被规则切成「刘兆」
+    # 须在**姓名规则组之前**执行——否则「刘阚怯」会先被规则切成「刘兆」
     # 而留下残尾「缋」（部分脱敏残留）
     result = _apply_slot_strong_name_pass(result, counts)
 
@@ -7988,8 +8055,8 @@ def apply_redactions_counted(text: str) -> Tuple[str, Dict[str, int]]:
     result = _apply_org_generic_name_pass(result, counts)
 
     # D-6（Issue #60 方案 1）：GB2312 生僻名用字候选池兜底层
-    # 【时机】须在**姓名规则组之后**——既有规则能整段脱敏的姓名（王倩茹
-    #   「王倩」+温字尾等）已先被遮盖，本层只看**闸门放不出的残留**；
+    # 【时机】须在**姓名规则组之后**——既有规则能整段脱敏的姓名（袁暨蒋
+    #   「陈訾鲍」+温字尾等）已先被遮盖，本层只看**闸门放不出的残留**；
     #   若本层先行，会把三字名切成两字（制造 #57 口径的「残尾」形态）。
     result = _apply_rare_name_pass(result, counts)
 
@@ -8012,7 +8079,7 @@ def apply_redactions_counted(text: str) -> Tuple[str, Dict[str, int]]:
         if wrong in result:
             result = result.replace(wrong, correct)
 
-    # 恢复被地址通道误截断的姓名（如"黄日镇"被地址通道处理为"XX镇"）
+    # 恢复被地址通道误截断的姓名（如"张蒋"被地址通道处理为"XX镇"）
     # 策略：扫描 "姓氏+XX+名字池单字" 模式，如"黄XX镇" → "XXX"
     # 姓氏后面紧跟 XX（地址占位符），XX后是名字池中的单字（镇/璇/钟等）
     cfg = _load_config()
@@ -8046,7 +8113,7 @@ def apply_redactions_counted(text: str) -> Tuple[str, Dict[str, int]]:
     # 与机构后缀守卫（R-⑱）的关系：R-⑱ 拦的是"XX+机构名"（XX银行/XX支行），
     # 本守卫拦的是"XX+路型/门牌后缀"（XX路/XX号）。**行政后缀（镇/村/县/区/
     # 市/省）刻意不纳入**——「XX镇」是中间态而非终态，须由本段合并回姓名，
-    # 以保住"黄日镇→XXX"既有修复场景。
+    # 以保住"张蒋→XXX"既有修复场景。
     _RECOVERY_ROAD_SUFFIX_CHARS = frozenset("街路巷弄道号")
     # 扫描所有 XX{single_name_char} 的位置
     _pos = 0
@@ -8466,6 +8533,26 @@ REDACTION_LABELS: Dict[str, str] = {
     "MAC":       "MAC地址",
     "AMOUNT":    "金额",
 }
+
+
+def active_redaction_labels() -> Dict[str, str]:
+    """返回**当前生效**的标签表（Issue #98）。
+
+    【为什么需要「生效版」而非静态表】
+      静态 `REDACTION_LABELS` 里若保留永不命中的条目（如开关关闭时的
+      `BANK_CARD`），`count_redactions` 等统计口径会出现使用者误以为
+      「银行卡已覆盖」的死类目。Issue #98 要求「标签表条目 ⇔ 生效规则」
+      严格一致，故此处按 `enable_bank_card` 开关动态返回。
+
+    【口径】
+      - 默认（`enable_bank_card=false`）：返回静态表，不含 `BANK_CARD`；
+      - 开启（`enable_bank_card=true`）：追加 `BANK_CARD → 银行卡号`，
+        与 `_build_patterns` 中启用的银行卡规则一一对应。
+    """
+    labels = dict(REDACTION_LABELS)
+    if _bank_card_enabled():
+        labels["BANK_CARD"] = "银行卡号"
+    return labels
 
 
 def count_redactions(text: str) -> Dict[str, int]:

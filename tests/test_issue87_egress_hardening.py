@@ -88,7 +88,7 @@ def test_redirect_302_is_blocked(tmpd, monkeypatch):
     import requests
     monkeypatch.setattr(requests, "Session", lambda: _FakeSession())
 
-    resp = c.chat(prompt="李强 13800138000")
+    resp = c.chat(prompt="李薄毛 13800138000")
     assert resp.content == "", "重定向响应被当成正常结果处理"
     assert resp.error and "重定向" in resp.error
     assert len(calls) == 1, "重定向后仍发起了第二次请求"

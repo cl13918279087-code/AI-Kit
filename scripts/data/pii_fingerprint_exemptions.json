@@ -1,0 +1,65 @@
+{
+  "_comment": "名册检测的内容指纹豁免表（Issue #96 收口）。本表登记**已知非 PII**、但形态上会触发名册检测的列表内容。",
+  "_why": "名册检测靠「姓氏开头 + 中文姓名形态 + 与公共词典几乎不重合」判定。该判据对通用词表同样成立 —— `name_rare_char_layer.veto_words`（126 条「姓 + 二级字」通用词，如 丘壑 / 付梓 / 时髦 / 江豚 / 房檐 / 温馨）与 D16 人名库零交集、与公共词典零交集，却被内容指纹路径判为疑似真实名册，导致 --strict 发布路径被非 PII 内容阻断。",
+  "_scope": "按**内容**豁免，不按路径豁免。指纹 = 列表内容规范化后的 SHA-256（去空白、Unicode 码位排序、U+0000 连接）。内容一旦变动（哪怕只多塞一条真实姓名），指纹即失配，立刻恢复为名册命中并阻断。按路径豁免会留下永久盲区：任何人把真名塞进同一路径都能过门禁。",
+  "_limit": "豁免只作用于「该列表内容不是 PII」这一判断，不豁免该文件的其他检查（敏感词、结构校验等照常执行）。",
+  "_schema": 1,
+  "entries": [
+    {
+      "path": "scripts/config.json",
+      "where": "$.name_rare_char_layer.veto_words",
+      "count": 126,
+      "fingerprint": "df39eedd00ff198f7fefeddb64a2604600dacbb9518940618c4a8535364764f8",
+      "note": "生僻字通道的通用词否决名单：条目为「姓 + 二级字」构成的通用词（丘壑 / 付梓 / 时髦 / 江豚 / 房檐 / 温馨 等），作用是让这些通用词在生僻名通道中整词保留。实测与 D16 人名库**零交集**、与公共人名词典**零交集**，属可公开的通用词表，非 PII。",
+      "verified": "Issue #96 收口实测：交集 0/126"
+    },
+    {
+      "path": "scripts/config.json",
+      "where": "$.full_name_list",
+      "count": 7399,
+      "fingerprint": "c83cca439e69e969738b3e0ac78c9ed1a582f451d9fbc7c241a1a8f89cf289cd",
+      "note": "**合成夹具**（非真实名册）。由 scripts/data/generate_synthetic_roster.py 以固定种子 20261215 生成：名字位字取自（公共词典字符 ∪ 姓氏池）减去真实名单名字位字，故与真实姓名**既不精确重合、也不互为子串**（构造性零碰撞，实测与 7,419 条真实姓名交集为 0）。保留该名单是为维持名字位字频闸门与 D16 精确匹配层的召回口径 —— 置空会使真名金标召回率由 100% 掉到 55.5%，跌破门禁下限 85%。",
+      "verified": "Issue #96 收口实测：与真实名单交集 0/7399；可由 generate_synthetic_roster.py --verify 复现"
+    },
+    {
+      "path": "scripts/rules/name.json",
+      "where": "$.full_name_list",
+      "count": 7399,
+      "fingerprint": "c83cca439e69e969738b3e0ac78c9ed1a582f451d9fbc7c241a1a8f89cf289cd",
+      "note": "同一份合成夹具的 config 拆分产物（Issue #92，rules/ 为真源、config.json 为快照）。内容与 scripts/config.json 的 $.full_name_list 完全一致，故指纹相同。",
+      "verified": "同上"
+    },
+    {
+      "path": "scripts/rules/name.json",
+      "where": "$.name_rare_char_layer.veto_words",
+      "count": 126,
+      "fingerprint": "df39eedd00ff198f7fefeddb64a2604600dacbb9518940618c4a8535364764f8",
+      "note": "config 拆分产物（Issue #92，rules/ 为真源、config.json 为快照）。内容与 scripts/config.json 的 $.name_rare_char_layer.veto_words 完全一致，故指纹相同。",
+      "verified": "同上"
+    },
+    {
+      "path": "tests/benchmark/gold_names.json",
+      "where": "$.平安信用卡A+项目-投产整体方案v0.4-20201019.pptx",
+      "count": 188,
+      "fingerprint": "1c2286b1063494196c0200646b0d66d43468268347800831f8c287ced65a6959",
+      "note": "**合成金标**（非真实名册）。Issue #96 收口时，真名金标已按位置对齐映射整体替换为合成名（同一批合成名册的条目），用于维持「金标召回率」门禁的召回口径而不携带客户真实姓名。实测 188/188 条均落在 scripts/rules/name.json 的合成名单内。",
+      "verified": "Issue #96 收口实测：188/188 命中合成名单"
+    },
+    {
+      "path": "scripts/config.json",
+      "where": "$.extra_name_list",
+      "count": 24,
+      "fingerprint": "564f86314f6b64dc5d138ad48507dcfded073f41f185a655fa655872fe612502",
+      "note": "**合成夹具**（非真实名册）。由 scripts/data/generate_synthetic_roster.py 以独立种子 20261216 生成 24 条三字姓名：名字位两字均为**冷档字**（运行时字频 < 3，模拟「字频闸门救不回的生僻字真名」这一 Issue #60 D-5 语义），与公共人名词典零交集、与 D16 合成名单零交集、不击穿 veto_words、不与业务语料更长 gram 冲突。",
+      "verified": "Issue #96 收口实测：与公共词典交集 0/24；与 D16 交集 0/24；名字位冷档 24/24；可由 generate_synthetic_roster.py --emit-extra 复现"
+    },
+    {
+      "path": "scripts/rules/name.json",
+      "where": "$.extra_name_list",
+      "count": 24,
+      "fingerprint": "564f86314f6b64dc5d138ad48507dcfded073f41f185a655fa655872fe612502",
+      "note": "**合成夹具**（非真实名册）。由 scripts/data/generate_synthetic_roster.py 以独立种子 20261216 生成 24 条三字姓名：名字位两字均为**冷档字**（运行时字频 < 3，模拟「字频闸门救不回的生僻字真名」这一 Issue #60 D-5 语义），与公共人名词典零交集、与 D16 合成名单零交集、不击穿 veto_words、不与业务语料更长 gram 冲突。",
+      "verified": "Issue #96 收口实测：与公共词典交集 0/24；与 D16 交集 0/24；名字位冷档 24/24；可由 generate_synthetic_roster.py --emit-extra 复现"
+    }
+  ]
+}

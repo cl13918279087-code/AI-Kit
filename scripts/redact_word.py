@@ -533,7 +533,7 @@ def _process_word_xml_with_llm(path: Path, detector=None, label: str = "") -> di
                 _cfg = _json.load(open(Path(__file__).parent.parent / "config.json", encoding="utf-8"))
                 _surname_pool = _cfg.get("surname_pool", "")
             except Exception:
-                _surname_pool = "赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜阮蓝闵席季麻强贾路娄危江童颜郭梅盛林刁钟徐骆高夏蔡田樊胡凌霍虞万支柯昝管卢莫经房裘缪干解应宗丁宣邓单洪包诸左石崔吉钮龚林门龙段郑孔牛童浦施零厉刘卓曾廖"
+                _surname_pool = "赵钱孙杨戈藏吴郑王冯陈褚卫蒋沈曾符朱秦尤许何吕施张孔曹严华金魏陶姜戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜阮蓝闵席季麻强贾路娄危江童颜郭梅盛林刁钟徐骆高夏蔡田樊胡凌霍虞万支柯昝管卢莫经房裘缪干解应宗丁宣邓单洪包诸左石崔吉钮龚林门龙段郑孔牛童浦施零厉刘卓曾廖"
             for para in para_list:
                 if 2 <= len(para) <= 300:
                     for i, ch in enumerate(para):
@@ -609,7 +609,7 @@ def _process_word_xml_with_llm(path: Path, detector=None, label: str = "") -> di
     # 现按段落聚合当前文本（含 LLM 已替换部分，占位符幂等）整段跑规则，
     # 差异区间用 _redistribute_paragraph 精确回写，未变更 run 文本原样保留。
     # 此前跳过 LLM 已修改节点会导致同段落剩余部分失去跨 run 上下文
-    #（如 LLM 替换"方培培"后，同段"2015年4月|3日"无法整段匹配）。
+    #（如 LLM 替换"方宫"后，同段"2015年4月|3日"无法整段匹配）。
     for p in root.iter(f"{W}p"):
         t_nodes = [t for r in p.iter(f"{W}r") for t in r.iter(f"{W}t")]
         if not t_nodes:

@@ -526,10 +526,10 @@ def test_match_latency_single(full_name_list):
     boundary_re = re.compile(rf"(?<![a-zA-Z0-9])({'|'.join(sorted_names)})(?![a-zA-Z0-9])")
 
     test_cases = [
-        "负责人：张伟负责项目",
-        "邹阳和陈黎参加",
-        "艾成军主持会议",
-        "李明在总行工作",
+        "负责人：陈邢張负责项目",
+        "申屠庄边和华訾参加",
+        "刘蒋主持会议",
+        "梁贲邬在总行工作",
         "王小红同志",
     ]
 
@@ -615,23 +615,23 @@ def test_memory_usage(tmp_path, full_name_list):
 def test_boundary_longname_truncation_risk(full_name_list):
     """边界条件：长名截断风险。"""
     # 构造一个3字名 + 4字名共存的场景
-    names = ["张伟", "张伟明"]  # 短名在前会截断长名
+    names = ["陈邢張", "陈邢張明"]  # 短名在前会截断长名
     # 长名优先：不会截断
     sorted_l = sorted(names, key=len, reverse=True)
     re_l = re.compile(rf"(?<![a-zA-Z0-9])({'|'.join(sorted_l)})(?![a-zA-Z0-9])")
-    m_l = re_l.search("张伟明是负责人")
-    print(f"\n  [长名优先] '张伟明'匹配：{'通过' if m_l else '失败'}  匹配结果：{m_l.group() if m_l else 'None'}")
+    m_l = re_l.search("陈邢張明是负责人")
+    print(f"\n  [长名优先] '陈邢張明'匹配：{'通过' if m_l else '失败'}  匹配结果：{m_l.group() if m_l else 'None'}")
 
     # 短名优先：会截断
     sorted_s = sorted(names, key=len)
     re_s = re.compile(rf"(?<![a-zA-Z0-9])({'|'.join(sorted_s)})(?![a-zA-Z0-9])")
-    m_s = re_s.search("张伟明是负责人")
-    print(f"  [短名优先] '张伟明'匹配：{'有风险' if m_s and m_s.group() == '张伟' else '无风险'}  匹配结果：{m_s.group() if m_s else 'None'}")
+    m_s = re_s.search("陈邢張明是负责人")
+    print(f"  [短名优先] '陈邢張明'匹配：{'有风险' if m_s and m_s.group() == '陈邢張' else '无风险'}  匹配结果：{m_s.group() if m_s else 'None'}")
 
     # 结论：必须长名优先
-    assert m_l and m_l.group() == "张伟明", "长名优先应完整匹配"
+    assert m_l and m_l.group() == "陈邢張明", "长名优先应完整匹配"
     # 短名优先仅记录风险，不失败（取决于 full_name_list 实际数据）
-    print(f"  结论：full_name_list 若无重叠短名（张伟/张伟明），短名优先无风险")
+    print(f"  结论：full_name_list 若无重叠短名（陈邢張/陈邢張明），短名优先无风险")
 
 
 def test_boundary_connector_cases(full_name_list):
@@ -688,7 +688,7 @@ def test_no_regression_on_existing_rules(full_name_list):
     phone_re = re.compile(r"1[3-9]\d{9}")
     date_re = re.compile(r"\d{4}-\d{2}-\d{2}")
 
-    test_text = "联系 18912345678 或 zhang@example.com，日期 2026-10-18，张伟负责项目。"
+    test_text = "联系 18912345678 或 zhang@example.com，日期 2026-10-18，陈邢張负责项目。"
     emails = email_re.findall(test_text)
     phones = phone_re.findall(test_text)
     dates = date_re.findall(test_text)

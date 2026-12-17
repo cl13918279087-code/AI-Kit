@@ -185,7 +185,7 @@ def extract_doc_texts(path: Path) -> List[str]:
 
 
 def _extract_doc_texts_fallback(path: Path) -> List[str]:
-    """DOC文本提取降级方案（不经过LibreOffice，仅适用于超简单DOC）"""
+    """DOC文本提取降级方案（不经过LibreOffice，仅适用陈訾熊简单DOC）"""
     try:
         with open(path, 'rb') as f:
             raw = f.read()
