@@ -162,7 +162,7 @@ jobs:
       - name: 安装依赖（含 pip-tools）
         run: |
           python -m pip install --upgrade pip
-          pip install pip-tools
+          pip install pip-tools packaging
 
       - name: lock 文件必须存在且结构完整
         run: |
@@ -224,17 +224,13 @@ jobs:
           python -m pip install --dry-run --ignore-installed --require-hashes \
             -r requirements-dev.lock.txt
 
-      - name: pip-compile 重新编译并比对直接依赖的 pin
+      - name: 直接依赖必须已 pin 且落在声明的版本范围内
         run: |
-          pip-compile --generate-hashes --quiet --output-file=/tmp/relock.txt \
-            requirements.txt
-          pip-compile --generate-hashes --quiet \
-            --output-file=/tmp/relock-optional.txt \
-            requirements.txt requirements-optional.txt
-          pip-compile --generate-hashes --quiet --output-file=/tmp/relock-dev.txt \
-            requirements-dev.txt
           python - <<'PY'
           import pathlib, re, sys
+          from packaging.specifiers import SpecifierSet
+          from packaging.version import Version
+
           def pins(path):
               out = {}
               for raw in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
@@ -248,49 +244,58 @@ jobs:
                   if m:
                       out[m.group(1).lower().replace("_", "-")] = m.group(2)
               return out
-          def direct_of(rel):
-              out = set()
+
+          def declared(rel):
+              """返回 {包名: 声明的版本范围字符串}，如 {'ruff': '>=0.6,<1'}。"""
+              out = {}
               for raw in pathlib.Path(rel).read_text(encoding="utf-8").splitlines():
                   line = raw.split("#", 1)[0].strip()
                   if not line:
                       continue
-                  m = re.match(r"^([A-Za-z0-9._-]+)", line)
+                  m = re.match(r"^([A-Za-z0-9._-]+)\s*(.*)$", line)
                   if m:
-                      out.add(m.group(1).lower().replace("_", "-"))
+                      out[m.group(1).lower().replace("_", "-")] = m.group(2).strip()
               return out
+
+          # 【判定口径】锁的核心承诺是「声明的每个直接依赖都被 pin，且 pin 落在
+          # 声明的版本范围内」——这才是「防漂移」。不要求 pin 等于 PyPI 当前最新：
+          # requirements 用范围声明（如 ruff>=0.6,<1），上游每次发版都会推高
+          # pip-compile 的解析结果，若强制相等则 CI 会随外部发版长期飘红，与本次
+          # 变更无关。范围校验既能抓住「requirements 改了但 lock 没重生成」的真实
+          # 漂移，又对上游发版保持稳定。
           ok = True
-          for lock_rel, new_rel, src_rels in (
-                  ("requirements.lock.txt", "/tmp/relock.txt",
-                   ("requirements.txt",)),
-                  ("requirements-optional.lock.txt", "/tmp/relock-optional.txt",
+          for lock_rel, src_rels in (
+                  ("requirements.lock.txt", ("requirements.txt",)),
+                  ("requirements-optional.lock.txt",
                    ("requirements.txt", "requirements-optional.txt")),
-                  ("requirements-dev.lock.txt", "/tmp/relock-dev.txt",
-                   ("requirements-dev.txt",)),
+                  ("requirements-dev.lock.txt", ("requirements-dev.txt",)),
           ):
               repo = pins(lock_rel)
-              new = pins(new_rel)
-              direct = set()
+              spec = {}
               for rel in src_rels:
-                  direct |= direct_of(rel)
+                  spec.update(declared(rel))
+              spec = {n: s for n, s in spec.items() if s}  # 非空 = 有版本约束
               bad = []
-              for name in sorted(direct):
-                  if name in repo and name in new and repo[name] != new[name]:
-                      bad.append(f"{name}: 仓库 {repo[name]} vs 现编译 {new[name]}")
+              for name in sorted(spec):
+                  pinned = repo.get(name)
+                  if pinned is None:
+                      bad.append(f"{name}: 声明了约束但 lock 未 pin")
+                      continue
+                  try:
+                      if Version(pinned) not in SpecifierSet(spec[name]):
+                          bad.append(
+                              f"{name}: lock={pinned} 不在声明范围 {spec[name]} 内")
+                  except Exception as exc:
+                      bad.append(f"{name}: 版本解析失败 {pinned}/{spec[name]}: {exc}")
               if bad:
                   ok = False
-                  print(f"[FAIL] {lock_rel} 的直接依赖 pin 与重新编译结果不一致：")
+                  print(f"[FAIL] {lock_rel} 的直接依赖 pin 与声明范围不一致：")
                   for b in bad:
                       print("  -", b)
               else:
-                  print(f"[OK] {lock_rel}: {len(direct)} 个直接依赖的 pin 一致")
-              only_repo = sorted(set(repo) - set(new))
-              only_new = sorted(set(new) - set(repo))
-              if only_repo or only_new:
-                  print(f"  [提示] 传递依赖集合存在差异（平台/Python 版本相关，只提示）：")
-                  if only_repo:
-                      print("    仅仓库有:", ", ".join(only_repo[:10]))
-                  if only_new:
-                      print("    仅新编译有:", ", ".join(only_new[:10]))
+                  print(f"[OK] {lock_rel}: {len(spec)} 个直接依赖均已 pin 且在声明范围内")
+          # 哈希闭包自洽由上游「--require-hashes 安装」步骤校验，本步骤只管
+          # 「声明↔lock」一致性，不受上游发版导致的最新版本漂移影响。
           if not ok:
               print("请执行 python3 scripts/gen_requirements_lock.py 刷新 lock")
               sys.exit(1)
