@@ -13,10 +13,12 @@ test_issue96_release_pii.py — Issue #96 回归测试（发布构建必须剥�
 
 本文件对三处逐条锁定。
 """
+import hashlib
 import json
 import subprocess
 import sys
 import zipfile
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -137,6 +139,30 @@ def test_built_package_manifest_declares_stripped(built_pkg):
     _, manifest = built_pkg
     data = json.loads(manifest.read_text(encoding="utf-8"))
     assert data.get("pii_stripped") is True, "manifest 未声明 pii_stripped=true"
+
+
+def test_built_package_has_no_duplicate_manifest_entries(built_pkg):
+    """空白花名册模板与数据文件同名时不得双写（发布自检逐文件哈希会 FAIL）。
+
+    `scripts/data/extra_name_list.txt` 既被 collect_files 收进 files，
+    又是 strip_pii 的 extra_name_list_file 模板路径。此前两处各写一次，
+    zip 出现重名条目、manifest 出现两条同 path 记录；verify_release.py
+    只对 zip.read() 返回的最后一份内容算哈希，第一条必然不符 →
+    「包内逐文件哈希」FAIL，Release 自检阻断、发布无法产出。
+    """
+    pkg, _ = built_pkg
+    with zipfile.ZipFile(pkg) as zf:
+        names = zf.namelist()
+        assert [n for n, c in Counter(names).items() if c > 1] == [], \
+            "包内存在重名条目，逐文件哈希校验不可判定"
+        manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+        paths = [f["path"] for f in manifest["files"]]
+        assert [p for p, c in Counter(paths).items() if c > 1] == [], \
+            "manifest 出现重复 path，发布自检必然 FAIL"
+        for item in manifest["files"]:
+            digest = hashlib.sha256(zf.read(item["path"])).hexdigest()
+            assert digest == item["sha256"], \
+                f"{item['path']} 实际内容与 manifest 哈希不符"
 
 
 def test_built_package_passes_strict_scan(built_pkg):
