@@ -977,6 +977,30 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
         "files": [],
     }
 
+    # 【发布自检阻断修复】剥离包的花名册模板可能与 collect_files 收集到的
+    # 数据文件同名（scripts/data/extra_name_list.txt）。此前两处各写一次，
+    # zip 允许重名条目、manifest 里也出现两条同 path 记录，而
+    # verify_release.py 的逐文件哈希只取 zip.read() 返回的**最后一次**内容
+    # —— 第一条记录必然哈希不符，发布自检 FAIL、Release 无法产出。
+    # 口径：剥离包内该路径只保留空白模板，且 manifest 只登记一次。
+    roster_templates: dict[str, bytes] = {}
+    if strip_pii and cfg_override is not None:
+        specs = [
+            (cfg_override.get("full_name_list_file"),
+             "# 本行员工花名册（每行一个姓名，UTF-8）\n"
+             "# 填入本行员工姓名后生效；也可用环境变量 AIKIT_FULL_NAME_LIST 指向外部文件。\n"
+             "# 详细说明见 scripts/data/full_name_list.README.txt\n"),
+            (cfg_override.get("extra_name_list_file"),
+             "# 本行人工确认真实姓名补充清单（每行一个姓名，UTF-8）\n"
+             "# 用于名字位生僻字、常规闸门无法识别但已确认是人名的情形。\n"
+             "# 也可用环境变量 AIKIT_EXTRA_NAME_LIST 指向外部文件。\n"),
+        ]
+        for spec_rel, spec_text in specs:
+            spec_rel = str(spec_rel or "").replace("\\", "/")
+            if spec_rel:
+                roster_templates[spec_rel] = spec_text.encode("utf-8")
+    roster_written: set[str] = set()
+
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for src, rel in files:
             data = src.read_bytes()
@@ -1005,6 +1029,9 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
             if suffix in (".py", ".md", ".txt", ".json"):
                 apply_names = suffix in (".py", ".md")
                 data = sanitize_text(data, case_name_rules, apply_names)
+            if rel in roster_templates:
+                data = roster_templates[rel]
+                roster_written.add(rel)
             _zip_write(zf, rel, data)
             manifest["files"].append({
                 "path": rel,
@@ -1012,23 +1039,12 @@ def build(outdir: Path, include_dev: bool, strip_pii: bool,
                 "sha256": hashlib.sha256(data).hexdigest(),
             })
 
-        # PII 剥离包：随包提供空白花名册文件，部署方填入本行名单即可
+        # PII 剥离包：随包提供空白花名册文件，部署方填入本行名单即可。
+        # 已由 files 循环写入的同名文件不再重复写（见上方 roster_templates）。
         if strip_pii:
-            roster_specs = [
-                (cfg_override.get("full_name_list_file"),
-                 "# 本行员工花名册（每行一个姓名，UTF-8）\n"
-                 "# 填入本行员工姓名后生效；也可用环境变量 AIKIT_FULL_NAME_LIST 指向外部文件。\n"
-                 "# 详细说明见 scripts/data/full_name_list.README.txt\n"),
-                (cfg_override.get("extra_name_list_file"),
-                 "# 本行人工确认真实姓名补充清单（每行一个姓名，UTF-8）\n"
-                 "# 用于名字位生僻字、常规闸门无法识别但已确认是人名的情形。\n"
-                 "# 也可用环境变量 AIKIT_EXTRA_NAME_LIST 指向外部文件。\n"),
-            ]
-            for roster_rel, roster_text in roster_specs:
-                roster_rel = str(roster_rel or "").replace("\\", "/")
-                if not roster_rel:
+            for roster_rel, rb in roster_templates.items():
+                if roster_rel in roster_written:
                     continue
-                rb = roster_text.encode("utf-8")
                 _zip_write(zf, roster_rel, rb)
                 manifest["files"].append({
                     "path": roster_rel,
