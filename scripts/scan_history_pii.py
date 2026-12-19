@@ -39,7 +39,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import subprocess
 import sys
@@ -134,9 +133,14 @@ def read_blob(repo: Path, sha: str) -> str | None:
         return None
 
 
-def fingerprint(text: str) -> str:
-    """内容指纹（sha256 前缀）——用于指认同一份名单，不泄露内容。"""
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:FINGERPRINT_LEN]
+def fingerprint(values: Sequence[str]) -> str:
+    """内容指纹（复用 `scan_repo_pii.roster_fingerprint`：去空白→去重→按码位排序→U+0000连接→SHA-256，取前 FINGERPRINT_LEN 位）。
+
+    顺序不敏感是关键：同一份名单换个排列顺序不应被判成「新增名册」——
+    首次接入 CI 实测就碰到了这个坑（本地 27 处、CI 32 处，差异全是同名册的不同排列）。
+    与 `scripts/data/pii_fingerprint_exemptions.json` 的登记口径同源。
+    """
+    return repo_scan.roster_fingerprint(values)[:FINGERPRINT_LEN]
 
 
 def _commit_for(repo: Path, sha: str) -> str:
@@ -163,6 +167,22 @@ def detect_in_text(text: str, common: set[str] | None,
     return hits
 
 
+def roster_values(text: str, rel_path: str, where: str) -> list[str]:
+    """取回命中位置上那份名单的条目，仅用于算指纹（从不输出）。"""
+    if rel_path.lower().endswith(".json"):
+        try:
+            data = json.loads(text)
+        except (ValueError, TypeError):
+            return []
+        # 复用同一套遍历，保证「哪一组被判为名册」与「取哪一组算指纹」一致
+        for path, values in repo_scan._walk_json_lists(data):  # noqa: SLF001
+            if path == where:
+                return list(values)
+        return []
+    return [ln.strip() for ln in text.splitlines()
+            if ln.strip() and not ln.strip().startswith("#")]
+
+
 def scan_history(repo: Path, rev_range: str | None = None,
                  verbose: bool = False) -> list[BlobHit]:
     """扫描历史，返回全部名册命中（按 blob 去重）。"""
@@ -184,7 +204,7 @@ def scan_history(repo: Path, rev_range: str | None = None,
             where, count = hits[0]
             results.append(BlobHit(
                 blob=sha,
-                fingerprint=fingerprint(text),
+                fingerprint=fingerprint(roster_values(text, rel, where)),
                 count=count,
                 paths=sorted(set(paths)),
                 where=where,

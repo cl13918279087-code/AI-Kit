@@ -3,17 +3,7 @@
   "note": "历史名册存量登记（ratchet 口径）：默认豁免并 WARN，`--strict` 忽略本文件。历史改写完成后必须清空 entries。",
   "version": 1,
   "entries": {
-    "f43ed4390086": {
-      "count": 7399,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "ec18f51"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "027da3413198": {
+    "74854f8d064e": {
       "count": 7399,
       "paths": [
         "scripts/config.json"
@@ -23,107 +13,7 @@
       ],
       "note": "历史存量（Issue #102）：待历史改写后清空本条目"
     },
-    "d5638e31e5a8": {
-      "count": 7399,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "f594a36"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "5c216425c550": {
-      "count": 188,
-      "paths": [
-        "tests/benchmark/gold_names.json"
-      ],
-      "commits": [
-        "f24f6fc"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "d5a8569bc738": {
-      "count": 7399,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "c69641c"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "44ada14a9b2c": {
-      "count": 7399,
-      "paths": [
-        "scripts/rules/name.json"
-      ],
-      "commits": [
-        "3bcda42"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "e6daa73716d4": {
-      "count": 7399,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "4e99f1f"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "fe1509f4d72c": {
-      "count": 7398,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "c366a06"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "516b307cb0eb": {
-      "count": 7399,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "3bcda42"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "1256613fb552": {
-      "count": 7398,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "1a6889b"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "9d0f90ac11f8": {
-      "count": 7399,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "3bcda42"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "5e37c76125d4": {
-      "count": 7398,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "ac45222"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "32a5367b1119": {
+    "4bbb139c33dd": {
       "count": 188,
       "paths": [
         "tests/benchmark/gold_names.json"
@@ -133,127 +23,7 @@
       ],
       "note": "历史存量（Issue #102）：待历史改写后清空本条目"
     },
-    "f1bc512a1e02": {
-      "count": 7399,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "b3aa5c6"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "c0998e89c2b6": {
-      "count": 7399,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "ac11373"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "d173966f1210": {
-      "count": 7399,
-      "paths": [
-        "scripts/rules/name.json"
-      ],
-      "commits": [
-        "3bcda42"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "eeb92031f59f": {
-      "count": 7399,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "f24f6fc"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "af76a9f06f81": {
-      "count": 7398,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "96decb8"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "c90a608e94b4": {
-      "count": 7398,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "c86cbc0"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "b0668552a605": {
-      "count": 7398,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "4606f9c"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "f0ed628dbb88": {
-      "count": 7399,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "41cc541"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "daebe57a23d9": {
-      "count": 188,
-      "paths": [
-        "tests/benchmark/gold_names.json"
-      ],
-      "commits": [
-        "3bcda42"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "7bc1dbd4c001": {
-      "count": 7398,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "59b6f4c"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "fd286542ce50": {
-      "count": 7398,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "4228f5b"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "e2c2b48f95ff": {
-      "count": 7399,
-      "paths": [
-        "scripts/config.json"
-      ],
-      "commits": [
-        "acb91b3"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
-    },
-    "903f7575f281": {
+    "ed78440c8023": {
       "count": 7398,
       "paths": [
         "scripts/config.json"
@@ -263,13 +33,23 @@
       ],
       "note": "历史存量（Issue #102）：待历史改写后清空本条目"
     },
-    "dc3d625e7c08": {
+    "c83cca439e69": {
       "count": 7399,
       "paths": [
-        "scripts/config.json"
+        "scripts/rules/name.json"
       ],
       "commits": [
-        "226b313"
+        "3bcda42"
+      ],
+      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
+    },
+    "1c2286b10634": {
+      "count": 188,
+      "paths": [
+        "tests/benchmark/gold_names.json"
+      ],
+      "commits": [
+        "3bcda42"
       ],
       "note": "历史存量（Issue #102）：待历史改写后清空本条目"
     }
