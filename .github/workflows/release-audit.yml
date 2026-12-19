@@ -1,0 +1,63 @@
+name: Release Audit
+
+# ===========================================================================
+# Issue #102：已发布资产的 PII 状态审计
+# ---------------------------------------------------------------------------
+# 【为什么要有这条流水线】
+#   `release.yml` 只断言「**本次**构建的包已剥离 PII」。
+#   已经发出去的版本无人复核，于是出现：
+#     v1.6.0 / v1.6.1 的 manifest 是 `pii_stripped: false`、包内 7,399 条
+#     真实人名，而它们的 .zip 在 Release 页面上**一直可以匿名下载**。
+#   「本次构建达标」被当成「线上资产达标」——同 #96 的思维定式换了个位置。
+#
+#   `scripts/audit_release_assets.py` 遍历线上全部非草稿 Release，逐个读取
+#   manifest 并断言三件事：manifest 资产在、`pii_stripped` 为真、.zip 在。
+#
+# 【为什么单独一条 workflow】
+#   · 它依赖 GitHub API 与外网，放进 `ci.yml` 会让每次 push 都受网络/限流影响；
+#   · 它要回答的是「线上现状」，与某次提交无关，按**周期**跑才有意义；
+#   · 定时跑还兼作「已发布资产被悄悄替换」的巡检。
+#
+# 【为什么不是阻断式】
+#   已经发出去的坏资产不能凭空变好。存量登记在
+#   `scripts/data/release_pii_baseline.json`，条目必须带**到期日**：
+#   未到期 WARN 放行，到期即 FAIL——到期即须处置，不允许无限期挂账。
+# ===========================================================================
+
+on:
+  schedule:
+    # 每周一 01:00 UTC（= 北京时间 09:00）巡检一次
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+    inputs:
+      strict:
+        description: "忽略存量登记（处置完成后用于验证已全绿）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: 已发布资产 PII 审计
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 脚本只用标准库（urllib / json），无需安装依赖
+      - name: 审计线上 Release 的 pii_stripped 与资产完整性
+        env:
+          # 默认 token 即可读取 releases；显式注入避免匿名限流（60 次/小时）
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ inputs.strict }}" = "true" ]; then
+            python scripts/audit_release_assets.py --strict
+          else
+            python scripts/audit_release_assets.py
+          fi

@@ -1,0 +1,57 @@
+{
+  "generator": "scripts/scan_history_pii.py --update-baseline",
+  "note": "历史名册存量登记（ratchet 口径）：默认豁免并 WARN，`--strict` 忽略本文件。历史改写完成后必须清空 entries。",
+  "version": 1,
+  "entries": {
+    "74854f8d064e": {
+      "count": 7399,
+      "paths": [
+        "scripts/config.json"
+      ],
+      "commits": [
+        "226b313"
+      ],
+      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
+    },
+    "4bbb139c33dd": {
+      "count": 188,
+      "paths": [
+        "tests/benchmark/gold_names.json"
+      ],
+      "commits": [
+        "3bcda42"
+      ],
+      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
+    },
+    "ed78440c8023": {
+      "count": 7398,
+      "paths": [
+        "scripts/config.json"
+      ],
+      "commits": [
+        "402f728"
+      ],
+      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
+    },
+    "c83cca439e69": {
+      "count": 7399,
+      "paths": [
+        "scripts/rules/name.json"
+      ],
+      "commits": [
+        "3bcda42"
+      ],
+      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
+    },
+    "1c2286b10634": {
+      "count": 188,
+      "paths": [
+        "tests/benchmark/gold_names.json"
+      ],
+      "commits": [
+        "3bcda42"
+      ],
+      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
+    }
+  }
+}
