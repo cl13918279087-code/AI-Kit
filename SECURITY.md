@@ -87,6 +87,8 @@ CI 会拦截（见 §5）：
 | 仓库敏感物扫描 | `scripts/scan_repo_pii.py` + CI `pii-scan` job | 私有词表由 CI Secret 注入（**词表本身不入库**）；内置结构检查恒生效，命中即失败 |
 | 分发包脱敏改写 | `scripts/build_package.py` → `TEXT_REDACTIONS` | 分发包注释/文档字符串中的案例引用改写为占位符 |
 | 装载自检 | `scripts/doctor.py` | 分发包落地后自检配置与依赖，异常即报 |
+| git 历史名册扫描 | `scripts/scan_history_pii.py` + CI `history-pii` job | 遍历全部历史 blob，识别历史名册；**HEAD 干净不等于仓库干净**（Issue #102） |
+| 已发布资产审计 | `scripts/audit_release_assets.py` + `Release Audit` workflow | 逐个读取线上 Release 的 manifest，断言 `pii_stripped=true` 且资产齐全（Issue #102） |
 
 你可以在本地复跑扫描：
 
@@ -105,6 +107,28 @@ python3 scripts/scan_repo_pii.py --words "词1,词2"   # 追加私有词表
 1. 立即按 §4 紧急通道上报，**不要**自行执行 `git filter-repo`；
 2. 历史改写会变更全部 commit SHA，**需全体 clone 重新同步**，必须由维护方统一协调；
 3. 改写完成后，本仓库会补记一条变更说明（批次号 + 影响范围 + 新的 clone 指引）。
+
+### 6.1 PII 泄露处置 runbook（Issue #102）
+
+「敏感物进入公开仓库或公开发布资产」按 PII 事件处理，固定六步，任一步未完成
+即视为**未闭环**（不得在 CHANGELOG 写「已修复」）：
+
+| 步骤 | 时限 | 动作 | 责任 |
+|---|---|---|---|
+| 1 确认 | 发现即刻 | 用 `scan_repo_pii.py` / `scan_history_pii.py` / `audit_release_assets.py` 三处取证，只记录条数与指纹，**不得把条目贴进 issue** | 维护方 |
+| 2 止损 | **24 小时内** | 公开发布资产：删除或替换含名单的 `.zip`，并在 Release 说明**顶部**加撤回通告（禁止使用、改用哪一版） | 维护方 |
+| 3 禁用通道 | 同上 | 若名单在默认分支快照中：先替换为合成夹具并合并，阻断新增传播 | 维护方 |
+| 4 决策 | 5 个工作日内 | 历史层三选一并记录理由：①`git filter-repo` 重写 + force push（彻底，但变更全部 SHA，须通知协作者重新 clone）；②仓库转 Private（保留历史，牺牲公开共创）；③明确风险接受（须写接受理由、评审人、复核周期） | 所有者 |
+| 5 留痕 | 同决策日 | 在 `docs/` 写入处置记录（批次号 / 影响范围 / 时间线 / 决策 / 操作人），并更新 `CHANGELOG.md` | 维护方 |
+| 6 门禁补强 | 10 个工作日内 | 补上能拦住该形态的自动检查 + 回归用例（不得只靠人工复核） | 维护方 |
+
+已发布资产与历史名册的存量登记分别落在：
+
+- `scripts/data/release_pii_baseline.json`（**必须带 `expires` 到期日**，到期即 FAIL）；
+- `scripts/data/history_pii_baseline.json`（按内容指纹登记，`--strict` 下不豁免）。
+
+两条都是「可见的存量」，**不是**豁免机制：它们只允许「已确认、有到期日、正在处置」
+的问题保持 CI 常绿，不允许无限期挂账，也不允许用来掩盖新增。
 
 ---
 

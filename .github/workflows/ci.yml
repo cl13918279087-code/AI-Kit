@@ -18,6 +18,7 @@ name: CI
 #   coverage      → 核心模块覆盖率门槛（Issue #93）
 #   impact        → 规则变更必须附八项指标前后对比（Issue #93）
 #   pii-scan      → 仓库敏感物扫描（Issue #88）：config 结构 + 私有词表命中即失败
+#   history-pii   → git 历史名册扫描（Issue #102）：HEAD 干净不等于仓库干净
 #   unit          → 单元/回归测试（pytest tests/）
 #   gate          → 八项指标门禁 + 真实语料零误伤（scripts/bench_metrics.py，
 #                   唯一阈值源，与 quality_validator.py 同源）
@@ -124,6 +125,42 @@ jobs:
           AIKIT_PII_WORDFILE: ${{ secrets.AIKIT_PII_WORDFILE }}
         run: |
           python scripts/scan_repo_pii.py
+
+  # ===========================================================================
+  # history-pii：git 历史名册扫描（Issue #102）
+  # ---------------------------------------------------------------------------
+  # 【为什么必须有这道流水线】
+  #   #96 收口后 `pii-scan` 只扫**工作区快照**。但「HEAD 干净」不等于
+  #   「仓库干净」：`git show <2026-11 的提交>:scripts/config.json` 仍能导出
+  #   7,399 条真实姓名，`git clone` 即得。这层盲区在快照扫描里永远看不见。
+  #
+  #   `scripts/scan_history_pii.py` 遍历 `git rev-list --objects --all` 覆盖的
+  #   全部唯一 blob，用与 `scan_repo_pii.py` 相同的名册判据识别历史名册，
+  #   只报条数与内容指纹，不回显条目。
+  #
+  # 【为什么不是阻断式】
+  #   历史改写需要所有者决策（force push 会变更全部 commit SHA），
+  #   在决策前直接把 job 设红只会被长期忽略。故按 ratchet 口径：
+  #   存量登记在 `scripts/data/history_pii_baseline.json` → WARN 放行，
+  #   **新增**历史名册立即失败。改写完成后清空基线即自动转为全绿。
+  # ===========================================================================
+  history-pii:
+    name: History PII（git 历史名册扫描）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # 必须取全量历史：浅克隆下 rev-list --all 只能看到 1 个提交
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 历史名册扫描（存量登记豁免，新增即失败）
+        run: |
+          python scripts/scan_history_pii.py --verbose
 
   # ===========================================================================
   # lock：依赖锁定校验（Issue #91）

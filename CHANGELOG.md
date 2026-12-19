@@ -1,5 +1,42 @@
 # Changelog
 
+## [Unreleased] - 2026-12-19（历史与已发布资产的 PII 残留处置：#102）
+
+> #96 收口的三条（发布流水线强制剥离、构建后三重断言、快照换合成夹具）
+> 只覆盖「以后」和「当前快照」。本批次补上两个漏掉的面：
+> **已发布资产**与 **git 历史**。
+
+### 修复
+
+- **git 历史名册无任何自动检查（#102，P0）**：`scan_repo_pii.py` 只扫工作区
+  与待发布产物，从不看历史，于是 `git show <2026-11 的提交>:scripts/config.json`
+  仍能导出 7,399 条真实姓名且 CI 始终绿。新增 `scripts/scan_history_pii.py`：
+  遍历 `git rev-list --objects --all` 的全部唯一 blob，复用名册判据识别历史名册，
+  输出只报条数与内容指纹（不回显条目）；存量按指纹登记在
+  `scripts/data/history_pii_baseline.json`（默认 WARN，`--strict` 不豁免）；
+  接入 CI `history-pii` job（`fetch-depth: 0`）。实测全量历史 4.6s、命中 27 处。
+- **已发布资产的 PII 状态无人复核（#102，P0）**：`release.yml` 只断言「本次
+  构建」，线上 `v1.6.0` / `v1.6.1` 的 manifest 仍是 `pii_stripped=false` 且
+  `.zip` 可匿名下载。新增 `scripts/audit_release_assets.py`：遍历线上非草稿
+  Release，断言 manifest 在、`pii_stripped` 为真、`.zip` 在；存量登记在
+  `scripts/data/release_pii_baseline.json` 且**必须带到期日**（到期即 FAIL）；
+  新增 `Release Audit` workflow（每周巡检 + 手动 `--strict`）。
+- **处置流程无固定口径（#102）**：`SECURITY.md` 新增 §6.1 PII 泄露处置
+  runbook（确认 → 24h 止损 → 禁用通道 → 5 工作日决策 → 留痕 → 10 工作日补门禁），
+  §5 防线表补「历史名册扫描」「已发布资产审计」两行。
+
+### 待决策（不属于代码改动）
+
+- `v1.6.0` / `v1.6.1` 含名单的资产转 draft 或删除，并加撤回通告；
+- 历史层三选一（filter-repo 重写 / 转 Private / 明确风险接受），
+  方案与权衡见 `docs/Issue-102-历史与已发布资产PII处置方案.md`。
+
+### 测试
+
+- `tests/test_issue102_history_and_release_audit.py`（11 条）：历史名册可检出、
+  不回显条目、基线豁免与 `--strict`、干净仓库不误报、资产审计三类失败形态、
+  到期日强制有效。夹具全合成，不引入真实姓名。
+
 ## [1.6.2] - 2026-12-18（PII 剥离收口 + CI 门禁根治：#96–#99）
 
 > **main 领先 Release 说明**：本节变更已合并入 main，随 tag `v1.6.2` 发布。
