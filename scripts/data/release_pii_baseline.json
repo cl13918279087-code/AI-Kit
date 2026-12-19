@@ -1,0 +1,17 @@
+{
+  "generator": "手工登记（Issue #102）",
+  "version": 1,
+  "note": "已发布资产的 PII 存量登记（ratchet 口径）：未到期 WARN 放行，到期即 FAIL。处置动作 = 删除或替换含名单的 .zip + Release 说明加撤回通告；完成后必须删除对应条目，不允许续期续挂。",
+  "entries": {
+    "v1.6.0": {
+      "expires": "2026-12-26",
+      "reason": "manifest.pii_stripped=false，包内含 7,399 条真实人名；资产仍公开可下载，待下架或替换为剥离版",
+      "issue": 102
+    },
+    "v1.6.1": {
+      "expires": "2026-12-26",
+      "reason": "manifest.pii_stripped=false，包内含 7,399 条真实人名；资产仍公开可下载，待下架或替换为剥离版",
+      "issue": 102
+    }
+  }
+}
