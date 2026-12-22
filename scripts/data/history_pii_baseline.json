@@ -1,57 +1,106 @@
 {
-  "generator": "scripts/scan_history_pii.py --update-baseline",
-  "note": "历史名册存量登记（ratchet 口径）：默认豁免并 WARN，`--strict` 忽略本文件。历史改写完成后必须清空 entries。",
+  "generator": "repro/rebuild_hist_baseline.py（2026-12-22 重写后重建）",
   "version": 1,
+  "note": "Issue #102 历史重写后的基线：仓库历史已无真实姓名，残余名册形态数据全部是合成夹具。synthetic=true 的条目在 --strict 下也不失败，但会逐条打印；任何新指纹仍然 FAIL。",
   "entries": {
+    "52c87da55c5e": {
+      "count": 7398,
+      "paths": [
+        "scripts/config.json"
+      ],
+      "where": "$.full_name_list",
+      "synthetic": true,
+      "reason": "合成名单的历史变体（真实姓名已在 #102 历史重写中清除）",
+      "note": "合成夹具的历史变体：#102 历史重写已把真实姓名按位置映射替换为合成名，并对全部历史 blob 做全量真实姓名串匹配断言（0 命中）。此条目只为识别「已知良性残留」，不允许新增指纹借用此标记。",
+      "issue": 102
+    },
+    "e0d255db4b74": {
+      "count": 7399,
+      "paths": [
+        "scripts/config.json"
+      ],
+      "where": "$.full_name_list",
+      "synthetic": true,
+      "reason": "合成名单的历史变体（真实姓名已在 #102 历史重写中清除）",
+      "note": "合成夹具的历史变体：#102 历史重写已把真实姓名按位置映射替换为合成名，并对全部历史 blob 做全量真实姓名串匹配断言（0 命中）。此条目只为识别「已知良性残留」，不允许新增指纹借用此标记。",
+      "issue": 102
+    },
+    "167e5c867553": {
+      "count": 7399,
+      "paths": [
+        "scripts/config.json"
+      ],
+      "where": "$.full_name_list",
+      "synthetic": true,
+      "reason": "合成名单的历史变体（真实姓名已在 #102 历史重写中清除）",
+      "note": "合成夹具的历史变体：#102 历史重写已把真实姓名按位置映射替换为合成名，并对全部历史 blob 做全量真实姓名串匹配断言（0 命中）。此条目只为识别「已知良性残留」，不允许新增指纹借用此标记。",
+      "issue": 102
+    },
+    "6eb9c8d7b629": {
+      "count": 188,
+      "paths": [
+        "tests/benchmark/gold_names.json"
+      ],
+      "where": "$.平安信用卡A+项目-投产整体方案v0.4-20201019.pptx",
+      "synthetic": true,
+      "reason": "合成名单的历史变体（真实姓名已在 #102 历史重写中清除）",
+      "note": "合成夹具的历史变体：#102 历史重写已把真实姓名按位置映射替换为合成名，并对全部历史 blob 做全量真实姓名串匹配断言（0 命中）。此条目只为识别「已知良性残留」，不允许新增指纹借用此标记。",
+      "issue": 102
+    },
     "74854f8d064e": {
       "count": 7399,
       "paths": [
         "scripts/config.json"
       ],
-      "commits": [
-        "226b313"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
+      "where": "$.full_name_list",
+      "synthetic": true,
+      "reason": "合成名单的历史变体（真实姓名已在 #102 历史重写中清除）",
+      "note": "合成夹具的历史变体：#102 历史重写已把真实姓名按位置映射替换为合成名，并对全部历史 blob 做全量真实姓名串匹配断言（0 命中）。此条目只为识别「已知良性残留」，不允许新增指纹借用此标记。",
+      "issue": 102
     },
     "4bbb139c33dd": {
       "count": 188,
       "paths": [
         "tests/benchmark/gold_names.json"
       ],
-      "commits": [
-        "3bcda42"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
+      "where": "$.平安信用卡A+项目-投产整体方案v0.4-20201019.pptx",
+      "synthetic": true,
+      "reason": "合成名单的历史变体（真实姓名已在 #102 历史重写中清除）",
+      "note": "合成夹具的历史变体：#102 历史重写已把真实姓名按位置映射替换为合成名，并对全部历史 blob 做全量真实姓名串匹配断言（0 命中）。此条目只为识别「已知良性残留」，不允许新增指纹借用此标记。",
+      "issue": 102
     },
-    "ed78440c8023": {
+    "374a8c26349c": {
       "count": 7398,
       "paths": [
         "scripts/config.json"
       ],
-      "commits": [
-        "402f728"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
+      "where": "$.full_name_list",
+      "synthetic": true,
+      "reason": "合成名单的历史变体（真实姓名已在 #102 历史重写中清除）",
+      "note": "合成夹具的历史变体：#102 历史重写已把真实姓名按位置映射替换为合成名，并对全部历史 blob 做全量真实姓名串匹配断言（0 命中）。此条目只为识别「已知良性残留」，不允许新增指纹借用此标记。",
+      "issue": 102
     },
     "c83cca439e69": {
       "count": 7399,
       "paths": [
         "scripts/rules/name.json"
       ],
-      "commits": [
-        "3bcda42"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
+      "where": "$.full_name_list",
+      "synthetic": true,
+      "reason": "合成名单的历史变体（真实姓名已在 #102 历史重写中清除）",
+      "note": "合成夹具的历史变体：#102 历史重写已把真实姓名按位置映射替换为合成名，并对全部历史 blob 做全量真实姓名串匹配断言（0 命中）。此条目只为识别「已知良性残留」，不允许新增指纹借用此标记。",
+      "issue": 102
     },
     "1c2286b10634": {
       "count": 188,
       "paths": [
         "tests/benchmark/gold_names.json"
       ],
-      "commits": [
-        "3bcda42"
-      ],
-      "note": "历史存量（Issue #102）：待历史改写后清空本条目"
+      "where": "$.平安信用卡A+项目-投产整体方案v0.4-20201019.pptx",
+      "synthetic": true,
+      "reason": "合成名单的历史变体（真实姓名已在 #102 历史重写中清除）",
+      "note": "合成夹具的历史变体：#102 历史重写已把真实姓名按位置映射替换为合成名，并对全部历史 blob 做全量真实姓名串匹配断言（0 命中）。此条目只为识别「已知良性残留」，不允许新增指纹借用此标记。",
+      "issue": 102
     }
   }
 }

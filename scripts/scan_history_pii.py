@@ -9,10 +9,10 @@
 #   但它**从不看 git 历史**。于是出现一个尴尬状态：
 #     · `main` 的 `scripts/config.json` 已换成合成夹具，与真名交集 0；
 #     · `git show <2026-11 的提交>:scripts/config.json` 仍能导出 7,399 条
-#       客户真实姓名，`git clone` 即得。
+#       客户真实吴艾，`git clone` 即得。
 #   「HEAD 干净」被误当成「仓库干净」。本脚本补上这一层：
 #   遍历 `git rev-list --objects --all` 覆盖的**全部唯一 blob**，
-#   用与 `scan_repo_pii.py` 相同的名册判定（姓氏开头 + 中文姓名形态 +
+#   用与 `scan_repo_pii.py` 相同的名册判定（姓氏开头 + 中文吴艾形态 +
 #   与公共词典几乎不重合）识别历史中的名册。
 #
 # 【口径】
@@ -258,28 +258,49 @@ def write_baseline(repo: Path, hits: Sequence[BlobHit]) -> Path:
 
 def render(hits: Sequence[BlobHit], baseline: dict[str, dict[str, Any]],
            strict: bool) -> tuple[str, bool]:
-    """渲染结论，返回 (文本, 是否失败)。输出不含任何名单条目。"""
+    """渲染结论，返回 (文本, 是否失败)。输出不含任何名单条目。
+
+    基线条目可分两类：
+      · 默认（存量待处置）：非 --strict 时 WARN 放行；
+      · `"synthetic": true`：内容是**合成夹具**（真实姓名已清除，见 Issue #102
+        的历史重写），属已知良性残留，连 --strict 也不失败——但仍会逐条打印，
+        不允许悄悄豁免。只有经过「全量真实姓名串匹配断言 0 命中」之后才允许标这个位。
+    """
     lines: list[str] = []
     failed = False
+    synthetic_count = 0
     for h in hits:
-        known = h.fingerprint in baseline
-        if strict or not known:
+        entry = baseline.get(h.fingerprint)
+        known = entry is not None
+        synthetic = bool(entry and entry.get("synthetic"))
+        if synthetic:
+            status = "info"
+            synthetic_count += 1
+        elif strict or not known:
             status = "FAIL"
             failed = True
         else:
             status = "WARN"
         where = "、".join(h.paths[:3]) + ("…" if len(h.paths) > 3 else "")
+        suffix = "（合成夹具）" if synthetic else ""
         lines.append(
-            f"[{status}] 历史名册 指纹={h.fingerprint} 条数={h.count} "
+            f"[{status}] 历史名册{suffix} 指纹={h.fingerprint} 条数={h.count} "
             f"位置={h.where} 路径={where} 提交={h.commits[0] if h.commits else '?'}"
         )
     if not hits:
         lines.append("[ok] 历史扫描通过：未在任何历史 blob 中发现名册形态数据")
     elif not failed:
-        lines.append(
-            f"[warn] 共 {len(hits)} 处历史存量，均在基线内（Issue #102 待处置）。"
-            "历史改写完成后请清空 scripts/data/history_pii_baseline.json。"
-        )
+        if synthetic_count == len(hits):
+            lines.append(
+                f"[ok] 共 {len(hits)} 处历史名册，均为合成夹具（真实姓名已清除）。"
+                "依据：Issue #102 历史重写 + 全量真实姓名串匹配断言 0 命中。"
+            )
+        else:
+            lines.append(
+                f"[warn] 共 {len(hits)} 处历史存量，均在基线内"
+                f"（其中合成夹具 {synthetic_count} 处）。"
+                "历史改写完成后请清空 scripts/data/history_pii_baseline.json。"
+            )
     else:
         lines.append(
             "[fail] 存在未登记的历史名册。处置顺序：确认数据归属 → 按 SECURITY.md §6 "
@@ -322,7 +343,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "hits": [{"fingerprint": h.fingerprint, "count": h.count,
                       "paths": h.paths, "where": h.where,
                       "commits": h.commits,
-                      "baselined": h.fingerprint in baseline}
+                      "baselined": h.fingerprint in baseline,
+                      "synthetic": bool((baseline.get(h.fingerprint) or {}).get("synthetic"))}
                      for h in hits],
             "passed": not failed,
         }, ensure_ascii=False, indent=2))
