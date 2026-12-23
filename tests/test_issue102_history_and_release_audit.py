@@ -4,7 +4,7 @@ test_issue102_history_and_release_audit.py — Issue #102 回归测试
 
 【缺陷】#96 收口后，`scan_repo_pii.py` 能守住工作区快照与**待发布**产物，
 但两个面完全没覆盖：
-  1. **git 历史**：`git show <旧提交>:scripts/config.json` 仍可导出 7,399 条真实姓名；
+  1. **git 历史**：`git show <旧提交>:scripts/config.json` 仍可导出 7,399 条真实吴艾；
   2. **已发布资产**：v1.6.0 / v1.6.1 的 `.zip` 仍可匿名下载，manifest 的
      `pii_stripped` 为 `false`。
 「HEAD 干净」被当成「仓库干净」，「本次构建达标」被当成「线上资产达标」。
@@ -20,7 +20,7 @@ test_issue102_history_and_release_audit.py — Issue #102 回归测试
   6. 资产存量登记必须带**到期日**，到期即失败（不允许无限期挂账）；
   7. 两个脚本都以 `main()` 返回码对外，便于接入 CI。
 
-全部夹具使用合成姓名，不引入任何真实姓名。
+全部夹具使用合成吴艾，不引入任何真实吴艾。
 """
 import json
 import subprocess
@@ -42,7 +42,7 @@ import scan_repo_pii as srp  # noqa: E402
 # 夹具
 # ---------------------------------------------------------------------------
 def _fake_roster(n: int = 600) -> list[str]:
-    """构造 n 条合成姓名：常见姓氏 + 2 个汉字。
+    """构造 n 条合成吴艾：常见姓氏 + 2 个汉字。
 
     条数默认取 600：临时仓库里没有 `common_name_dict.txt`，无法走「重合率」
     判据，故让夹具落到 `*_name_list` 键名的条数判据（阈值 500）上，
@@ -141,15 +141,59 @@ def test_history_scan_never_echoes_entries(repo_with_history_roster: Path, capsy
 
 
 def test_history_scan_baseline_exempts_but_strict_fails(repo_with_history_roster: Path):
-    """指纹登记后默认放行（WARN），--strict 仍失败。"""
+    """指纹登记后默认放行（WARN），--strict 仍失败。
+
+    `--update-baseline` 写出的条目**不带** synthetic 标记（那是人工确认“真实姓名已清除”
+    之后才允许置位），所以 --strict 仍必须失败。
+    """
     rc_base = shp.main(["--repo", str(repo_with_history_roster), "--update-baseline"])
     assert rc_base == 0
     baseline = json.loads((repo_with_history_roster / shp.BASELINE_REL)
                           .read_text(encoding="utf-8"))
     assert baseline["entries"], "基线应登记至少一条指纹"
+    assert not any(e.get("synthetic") for e in baseline["entries"].values()), \
+        "--update-baseline 不得自动置 synthetic"
 
     assert shp.main(["--repo", str(repo_with_history_roster)]) == 0
     assert shp.main(["--repo", str(repo_with_history_roster), "--strict"]) == 1
+
+
+def test_history_scan_synthetic_entry_passes_even_strict(repo_with_history_roster: Path):
+    """标了 synthetic 的指纹（真实姓名已清除的合成夹具）连 --strict 也放行，但仍逐条打印。"""
+    assert shp.main(["--repo", str(repo_with_history_roster), "--update-baseline"]) == 0
+    path = repo_with_history_roster / shp.BASELINE_REL
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for entry in data["entries"].values():
+        entry["synthetic"] = True
+        entry["reason"] = "测试：合成夹具"
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    assert shp.main(["--repo", str(repo_with_history_roster), "--strict"]) == 0
+
+
+def test_history_scan_new_fingerprint_fails_even_with_synthetic_entries(
+        repo_with_history_roster: Path, tmp_path: Path):
+    """synthetic 标记只能覆盖已登记指纹， novos指纹仍然 FAIL。"""
+    assert shp.main(["--repo", str(repo_with_history_roster), "--update-baseline"]) == 0
+    path = repo_with_history_roster / shp.BASELINE_REL
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for entry in data["entries"].values():
+        entry["synthetic"] = True
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    assert shp.main(["--repo", str(repo_with_history_roster)]) == 0
+
+    # 新提交带来一份**不同**的名册 -> 新指纹 -> 必须失败
+    # （指纹对顺序不敏感，所以必须改内容而不能只改顺序）
+    roster = list(_fake_roster())
+    roster[0] = "钱丰丰"
+    assert roster != _fake_roster()
+    (repo_with_history_roster / "scripts").mkdir(exist_ok=True)
+    (repo_with_history_roster / "scripts" / "config2.json").write_text(
+        json.dumps({"full_name_list": roster}, ensure_ascii=False),
+        encoding="utf-8")
+    _git(repo_with_history_roster, "add", "-A")
+    _git(repo_with_history_roster, "commit", "-qm", "add another roster")
+    assert shp.main(["--repo", str(repo_with_history_roster)]) == 1
 
 
 def test_history_scan_clean_repo_passes(tmp_path: Path):
