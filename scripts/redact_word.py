@@ -534,7 +534,7 @@ def _process_word_xml_with_llm(path: Path, detector=None, label: str = "") -> di
             try:
                 _cfg = _json.load(open(Path(__file__).parent.parent / "config.json", encoding="utf-8"))
                 _surname_pool = _cfg.get("surname_pool", "")
-            except Exception:
+            except Exception:  # aikit-bare-except: 预期=OSError/JSONDecodeError 兜底=用内置姓氏池 降级=否
                 _surname_pool = "赵钱孙杨戈藏吴郑王冯陈褚卫蒋沈曾符朱秦尤许何吕施张孔曹严华金魏陶姜戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜阮蓝闵席季麻强贾路娄危江童颜郭梅盛林刁钟徐骆高夏蔡田樊胡凌霍虞万支柯昝管卢莫经房裘缪干解应宗丁宣邓单洪包诸左石崔吉钮龚林门龙段郑孔牛童浦施零厉刘卓曾廖"
             for para in para_list:
                 if 2 <= len(para) <= 300:
@@ -555,7 +555,7 @@ def _process_word_xml_with_llm(path: Path, detector=None, label: str = "") -> di
                 def _llm_call():
                     try:
                         result_holder[0] = detector.detect(llm_input)
-                    except Exception as e:
+                    except Exception as e:  # aikit-bare-except: 预期=检测器任意异常 兜底=记录异常由主流程降级为纯规则 降级=是
                         result_holder[1] = e
                 t = threading.Thread(target=_llm_call)
                 t.daemon = True

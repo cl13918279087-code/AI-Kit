@@ -48,7 +48,7 @@ def _load_anchor_role_words() -> Set[str]:
         cfg = _load_config()
         raw = (cfg.get("name_anchor_words") or {}).get("role") or []
         return {w for w in raw if isinstance(w, str) and w}
-    except Exception:
+    except Exception:  # aikit-bare-except: 预期=配置缺失/读取失败 兜底=返回空集用本地最小集 降级=否
         return set()
 
 
