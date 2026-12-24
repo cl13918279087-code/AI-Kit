@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from typing import List, Tuple, Set, Optional, Dict
 from html import unescape as _html_unescape
+from html import escape as _html_escape
 
 # ---------------------------------------------------------------------------
 # 角色列词表（N-A 层触发词）
@@ -1130,6 +1131,96 @@ def _detect_role_columns_in_xlsx_worksheet(ws_xml: str) -> Tuple[List[int], int]
     return sorted(expanded), header_row_num
 
 
+def detect_name_columns_by_shape(ws_xml: str, min_names: int = 3,
+                                ratio: float = 0.5) -> set:
+    """按列统计「姓名形态」占比，判定姓名列。
+
+    给没有可用表头的表格用（合并单元格、表头写成 A角/B角、或表头为空）。
+    判定：该列非空值 >= min_names，且其中姓名形态占比 >= ratio。
+    组织名/系统名/动作描述一般不会同时满足这两个条件。
+    """
+    try:
+        from name_region_detector import is_name_shaped
+    except Exception:  # noqa: BLE001
+        return set()
+
+    cols = {}
+    for row_m in _XLSX_ROW_RE.finditer(ws_xml):
+        for cell_m in _XLSX_CELL_RE.finditer(row_m.group(0)):
+            ref_m = _XLSX_CELL_ATTR_R.search(cell_m.group(1))
+            if not ref_m:
+                continue
+            col = _cell_ref_col(ref_m.group(1))
+            inner = cell_m.group(2)
+            is_m = re.search(r"<is><t[^>]*>(.*?)</t></is>", inner, re.S)
+            v_m = _XLSX_V_RE.search(inner)
+            text = (is_m.group(1) if is_m else (v_m.group(1) if v_m else "")).strip()
+            if text:
+                cols.setdefault(col, []).append(text)
+
+    out = set()
+    for col, vals in cols.items():
+        namey = sum(1 for v in vals if is_name_shaped(v))
+        if namey >= min_names and namey / len(vals) >= ratio:
+            out.add(col)
+    return out
+
+
+def _normalize_self_closing_cells(ws_xml: str) -> str:
+    """把 `<c r="A1" s="2"/>` 这类空单元格补成成对标签。
+
+    背景（2026-12-23 实测）：`_XLSX_CELL_RE` 是非贪婪的
+    `<c\b([^>]*)>(.*?)</c>`，遇到自闭合单元格时会把 `/>` 的 `>` 当成开标签结束，
+    然后一路匹配到**下一个**单元格的 `</c>`，导致紧随其后的那个单元格被整段吞掉、
+    既不参与表头识别也不参与脱敏。分工表 A 列每个姓名单元格前面都是自闭合空单元格，
+    于是名字全被跳过——「0 处遮盖」的直接原因之一。
+    """
+    return re.sub(r"<c\b([^>]*?)/>", r"<c\1></c>", ws_xml)
+
+
+def materialize_shared_strings(ws_xml: str, sst: list) -> str:
+    """把 `t="s"` 的共享字符串单元格就地展开为 inlineStr。
+
+    背景（2026-12-23 实测）：xlsx 的单元格文本绝大多数存在 sharedStrings.xml 里，
+    worksheet XML 里只有一个索引（如 `<v>12</v>`）。角色列检测与批量脱敏都直接读
+    worksheet，于是读到的是数字索引，表头识别恒为空、脱敏恒为 0——
+    人员分工表「59 个姓名 0 处遮盖」就是这么来的。
+    """
+    ws_xml = _normalize_self_closing_cells(ws_xml)
+    if not sst or 't="s"' not in ws_xml:
+        return ws_xml
+
+    def _repl(m):
+        attrs, inner = m.group(1), m.group(2)
+        if 't="s"' not in attrs:
+            return m.group(0)
+        vm = _XLSX_V_RE.search(inner)
+        if not vm:
+            return m.group(0)
+        try:
+            idx = int(vm.group(1))
+        except ValueError:
+            return m.group(0)
+        if idx < 0 or idx >= len(sst):
+            return m.group(0)
+        text = _html_escape(sst[idx])
+        new_attrs = attrs.replace('t="s"', 't="inlineStr"')
+        return f"<c{new_attrs}><is><t>{text}</t></is></c>"
+
+    return _XLSX_CELL_RE.sub(_repl, ws_xml)
+
+
+def parse_shared_strings(sst_xml: str) -> list:
+    """解析 sharedStrings.xml → 纯文本列表（按索引顺序）。"""
+    if not sst_xml:
+        return []
+    out = []
+    for si in re.finditer(r"<si>(.*?)</si>", sst_xml, re.S):
+        parts = re.findall(r"<t[^>]*>(.*?)</t>", si.group(1), re.S)
+        out.append(_html_unescape("".join(parts)))
+    return out
+
+
 def process_xlsx_worksheet(ws_xml: str) -> Tuple[str, int]:
     """
     对 XLSX worksheet XML 执行表格角色列批量脱敏。
@@ -1139,7 +1230,14 @@ def process_xlsx_worksheet(ws_xml: str) -> Tuple[str, int]:
     返回：(处理后 XML, 脱敏处数)
     """
     total_count = 0
+    ws_xml = _normalize_self_closing_cells(ws_xml)
     role_cols, header_row_num = _detect_role_columns_in_xlsx_worksheet(ws_xml)
+    shape_based = False
+    if not role_cols:
+        # 无表头（合并单元格/表头缺失）时按列形态兜底：整列多数像姓名即按姓名列处理
+        role_cols = detect_name_columns_by_shape(ws_xml)
+        header_row_num = -1
+        shape_based = True
     if not role_cols:
         return ws_xml, 0
 
@@ -1181,6 +1279,16 @@ def process_xlsx_worksheet(ws_xml: str) -> Tuple[str, int]:
                 cell_text = _html_unescape(is_m.group(1))
             if not cell_text:
                 continue
+            # 标签单元格（以冒号结尾，如「新开账号：」）是字段名不是姓名，
+            # 整列姓名脱敏必须跳过，否则会遮成「XXXX：」（实测 8 处）。
+            if cell_text.strip().endswith(("：", ":")):
+                continue
+            if shape_based:
+                # 形态兜底列里可能混有表头/标签单元格（如「新开账号：」）。
+                # 只遮姓名形态的单元格，避免把标签整体遮成 XXXX。
+                from name_region_detector import is_name_shaped as _shaped
+                if not _shaped(cell_text.strip()):
+                    continue
             redacted_text, n = _bulk_redact_chinese(cell_text)
             if n > 0:
                 total_count += n
