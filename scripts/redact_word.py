@@ -1548,8 +1548,9 @@ def _process_table_form_names(doc_xml: Path, counts: dict) -> None:
                         continue
                     new_combined = "".join(parts)
                     new_texts = redistribute_paragraph(node_texts, new_combined)
-                    for t_elem, old, new in zip(t_nodes, node_texts, new_texts,
-                                                strict=False):
+                    # noqa 理由：requires_python >=3.9，zip(strict=) 3.10 才支持
+                    for t_elem, old, new in zip(  # noqa: B905
+                            t_nodes, node_texts, new_texts):
                         if old != new:
                             t_elem.text = new
                             modified = True
@@ -1705,8 +1706,8 @@ def _process_table_columns(doc_xml: Path, counts: dict) -> None:
                     if new_combined == combined:
                         continue
                     new_texts = _rd(node_texts, new_combined)
-                    for t_elem, old, nw in zip(t_nodes, node_texts, new_texts,
-                                               strict=False):
+                    for t_elem, old, nw in zip(  # noqa: B905
+                            t_nodes, node_texts, new_texts):
                         if old != nw:
                             t_elem.text = nw
                             modified = True
@@ -1735,8 +1736,9 @@ def _process_table_columns(doc_xml: Path, counts: dict) -> None:
                     if new_combined == combined:
                         continue
                     new_texts = redistribute_paragraph(node_texts, new_combined)
-                    for t_elem, old, new in zip(t_nodes, node_texts, new_texts,
-                                                strict=False):
+                    # noqa 理由：requires_python >=3.9，zip(strict=) 3.10 才支持
+                    for t_elem, old, new in zip(  # noqa: B905
+                            t_nodes, node_texts, new_texts):
                         if old != new:
                             t_elem.text = new
                             modified = True
