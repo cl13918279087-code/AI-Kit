@@ -1321,7 +1321,7 @@ def _redact_bank_logos(media_dir: Path, force_names: set = None) -> None:
                     if 5000 <= area <= 100000 and w > h * 2:
                         redact = True
                         reason = f"尺寸{w}x{h}(面积{area})符合logo特征"
-            except Exception:
+            except Exception:  # aikit-bare-except: 预期=图片尺寸读取失败 兜底=跳过该图特征判定 降级=否
                 pass
 
         if redact:

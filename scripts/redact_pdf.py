@@ -108,58 +108,287 @@ def detect_pdf_type(input_path: str) -> str:
 # 文本型 PDF 脱敏
 # ---------------------------------------------------------------------------
 
-def redact_pdf_text(input_path: str, output_path: str) -> dict:
-    """
-    处理文本型 PDF：遍历每个字符/单词的边界框，
-    用黑色矩形遮盖敏感区域，并在原位写入占位符文本。
+# 表头角色词：出现在表头行时，其**同 x 区间**下方的短中文块按姓名处理。
+# 这是 R12 的「列形态兜底」：PDF 没有表格结构，只能靠坐标还原列的语义。
+_PDF_ROLE_HEADER_WORDS = frozenset({
+    "责任人", "负责人", "提出人", "主持人", "记录人", "联系人", "经办人",
+    "审核人", "审批人", "测试人", "开发人", "姓名", "参会人", "汇报人",
+    "项目经理", "组长", "组员", "编制人", "校对人", "签发人",
+    "分配至", "指派给", "处理人", "解决人", "承接人", "提出人姓名",
+})
+
+
+def _page_lines(page):
+    """把页面还原成「行」，每行带字符级 bbox。
+
+    PDF 的 span 粒度往往是一个单元格碎片，规则需要句子级上下文才生效
+    （「责任人：胡裕友」能遮，「胡裕友」单独出现遮不了）。因此这里按
+    block/line 结构把碎片重新拼成整行，规则跑在行文本上，再把命中的
+    字符区间映射回字符 bbox。
+
+    返回 [(line_text, [(char, Rect), ...]), ...]
     """
     fitz = _import_pymupdf()
-    import numpy as np
+    raw = page.get_text("rawdict")
+    lines = []
+    for block in raw.get("blocks", []):
+        if block.get("type") != 0:
+            continue
+        for line in block.get("lines", []):
+            chars = []
+            for span in line.get("spans", []):
+                for ch in span.get("chars", []):
+                    c = ch.get("c")
+                    if not c:
+                        continue
+                    chars.append((c, fitz.Rect(ch["bbox"])))
+            if chars:
+                lines.append(("".join(c for c, _ in chars), chars))
+    return lines
+
+
+def _masked_char_ranges(original: str, masked: str):
+    """把「原文 → 遮盖后」的差异还原成原文里的字符区间列表。
+
+    遮盖可能等长（X 串）也可能变长变短（如日期替换成 YYYY/MM/DD），
+    因此用 difflib 对齐，只取原文侧被替换/删除的区间。
+    """
+    import difflib
+    sm = difflib.SequenceMatcher(None, original, masked, autojunk=False)
+    spans = []
+    for tag, i1, i2, _j1, _j2 in sm.get_opcodes():
+        if tag in ("replace", "delete") and i2 > i1:
+            spans.append((i1, i2))
+    return spans
+
+
+def _char_span_rect(chars, i1: int, i2: int):
+    """把字符区间 [i1, i2) 合并成一个外接矩形。"""
+    fitz = _import_pymupdf()
+    rects = [r for _, r in chars[i1:i2]]
+    if not rects:
+        return None
+    out = fitz.Rect(rects[0])
+    for r in rects[1:]:
+        out |= r
+    return out
+
+
+def _is_short_cjk(text: str) -> bool:
+    """2~4 个纯汉字，且不含标点/数字——姓名列的形态特征。"""
+    if not (2 <= len(text) <= 4):
+        return False
+    return all("\u4e00" <= c <= "\u9fff" for c in text)
+
+
+def _is_sensitive_fragment(frag: str) -> bool:
+    """行级命中的**验收闸门**：只为「像敏感实体」的片段做真删除。
+
+    为什么必须加这道闸门：
+      PDF 没有段落与单元格边界，按 block/line 拼出来的整行会把相邻列、
+      相邻句拼在一起，规则在伪上下文里很容易把普通词当成实体
+      （实测：「测试组反馈：」→「测试组XXX：」、「配合」「稳定」「挂起」
+      「要求较高」「问题汇总」均被误遮）。而这些字符串一旦进
+      `apply_redactions` 就**真删除了**，误遮代价比文本通道高得多。
+
+    因此只接受下列形态：
+      - 姓名形态（`is_name_shaped`）；
+      - 日期数字串（含 - / . 分隔或 6~18 位纯数字）；
+      - 银行/机构名（含「银行」「农商」「信用社」「支行」「分行」）；
+      - 联系方式/卡号/证号（连续 6 位以上数字，可含 + - 空格）；
+      - 网址/IP/邮箱（含 `://`、`@`、点分四组数字）。
+    其余一律保留，宁可少遮也不误删。
+    """
+    from name_region_detector import is_name_shaped
+
+    s = frag.strip()
+    if not s:
+        return False
+    if is_name_shaped(s, allow_extra_surnames=True):
+        return True
+    if any(k in s for k in ("银行", "农商", "信用社", "支行", "分行", "银联")):
+        return True
+    if "://" in s or "@" in s:
+        return True
+    # 纯数字型：日期、电话、卡号、账号（只由数字与分隔符组成）
+    allowed = set("0123456789-./+ ()：:")
+    if s and all(c in allowed for c in s):
+        digits = sum(c.isdigit() for c in s)
+        if digits >= 6 or (digits >= 4 and any(sep in s for sep in "-./")):
+            return True
+    return False
+
+
+def _collect_name_column_rects(page, lines):
+    """列形态兜底：按表头角色词锁定姓名列，逐格遮盖。
+
+    做法：
+      1. 找出页面上所有表头角色词的 bbox（如「责任人」「提出人」）；
+      2. 每个短中文块（2~4 汉字且形态像姓名）若 x 区间与某表头重叠、
+         且位于表头下方，判定为该列的值格；
+      3. 另外，若同一 x 区间上聚集 ≥3 个姓名形态块（表头缺失或被拆散），
+         整列一并遮盖。
+
+    返回 [(Rect, 原文), ...]，交由调用方做真删除。
+    """
+    from name_region_detector import is_name_shaped
+
+    headers = []
+    candidates = []
+    for line_text, chars in lines:
+        stripped = line_text.strip()
+        rect = _char_span_rect(chars, 0, len(chars))
+        if rect is None:
+            continue
+        if stripped in _PDF_ROLE_HEADER_WORDS:
+            headers.append((rect, stripped))
+            continue
+        if _is_short_cjk(stripped) and is_name_shaped(stripped, allow_extra_surnames=True):
+            candidates.append((rect, stripped))
+
+    hits = []
+    hit_keys = set()
+    for rect, text in candidates:
+        for hrect, _word in headers:
+            overlap = min(rect.x1, hrect.x1) - max(rect.x0, hrect.x0)
+            narrow = min(rect.width, hrect.width)
+            if narrow <= 0:
+                continue
+            if overlap >= narrow * 0.6 and rect.y0 >= hrect.y0 - 1:
+                hits.append((rect, text))
+                hit_keys.add((round(rect.x0, 1), round(rect.y0, 1)))
+                break
+
+    # 列聚集兑底**总是**跑，不只在本页无命中时：
+    # 同一个 PDF 常有多张表，有的表头（如「责任人」）被合并单元格吃掉，
+    # 若只在无命中时兑底，有表头那张表把 hits 填满后，无表头的列就没人管了。
+    used = set()
+    for i, (rect_i, _t) in enumerate(candidates):
+        if i in used:
+            continue
+        group = [i]
+        for j in range(i + 1, len(candidates)):
+            if j in used:
+                continue
+            rect_j = candidates[j][0]
+            overlap = min(rect_i.x1, rect_j.x1) - max(rect_i.x0, rect_j.x0)
+            narrow = min(rect_i.width, rect_j.width)
+            if narrow > 0 and overlap >= narrow * 0.6:
+                group.append(j)
+        if len(group) >= 3:
+            for k in group:
+                used.add(k)
+                rect_k, text_k = candidates[k]
+                key = (round(rect_k.x0, 1), round(rect_k.y0, 1))
+                if key not in hit_keys:
+                    hits.append(candidates[k])
+                    hit_keys.add(key)
+
+    return hits
+
+
+def redact_pdf_text(input_path: str, output_path: str) -> dict:
+    """文本型 PDF 脱敏（R12 重构，2026-12-25）。
+
+    两条硬约束，缺一条都等于没脱敏：
+      1. **原文必须真删除**：旧实现是 `draw_rect` 画黑框 + `insert_text` 叠字，
+         底层文本一个字节没删，复制/提取仍拿到原文（实测文本量反增 4137 字符）。
+         改为 `add_redact_annot` + `apply_redactions()`，由 PyMuPDF 从内容流里移除。
+      2. **规则要跑在行上**：PDF 的 span 常是单元格碎片，「责任人」与姓名分属两块，
+         按 span 跑规则等于永远看不到「标签+值」。改为按 block/line 还原整行，
+         再把命中的字符区间映射回字符 bbox。
+    姓名列另有坐标兜底（`_collect_name_column_rects`），覆盖表头与值格被拆散的情况。
+    """
+    fitz = _import_pymupdf()
 
     counts = {}
     doc = fitz.open(input_path)
 
+    # ---- 预处理：收集全文的「已确认姓名」，用于跨页传播 ----
+    # 上下文在 PDF 里到处断，同一人可能这一处以表格列出现、那一处夹在散文里。
+    # 一旦某串在本文件被确认为人名（表头列或规则命中），全文所有出现都应遮盖。
+    all_lines = [_page_lines(doc[i]) for i in range(len(doc))]
+    confirmed_names = set()
+    for page_num in range(len(doc)):
+        for _rect, text in _collect_name_column_rects(doc[page_num], all_lines[page_num]):
+            confirmed_names.add(text)
+    for lines in all_lines:
+        for line_text, _chars in lines:
+            masked = apply_redactions(line_text)
+            if masked == line_text:
+                continue
+            for i1, i2 in _masked_char_ranges(line_text, masked):
+                frag = line_text[i1:i2].strip()
+                if _is_short_cjk(frag) and _is_sensitive_fragment(frag):
+                    confirmed_names.add(frag)
+    if confirmed_names:
+        print(f"[信息] 本文件确认姓名 {len(confirmed_names)} 个，全文传播遮盖")
+
     for page_num in range(len(doc)):
         page = doc[page_num]
-        # 获取带坐标的文本字典
-        text_dict = page.get_text("dict")
-        blocks = text_dict.get("blocks", [])
+        lines = all_lines[page_num]
 
-        for block in blocks:
-            if block.get("type") != 0:
+        targets = []          # [(Rect, 原文片段)]
+        logo_probes = []      # 交给 Logo 检测的 (bbox, 原文)
+        seen_rects = []       # 去重：同一格不要重复计数
+
+        def _add(rect, frag):
+            if rect is None:
+                return
+            key = (round(rect.x0, 1), round(rect.y0, 1), round(rect.x1, 1), round(rect.y1, 1))
+            if key in seen_rects:
+                return
+            seen_rects.append(key)
+            targets.append((rect, frag))
+
+        # 第一遍：行级规则（命中后过形态闸门，只对像实体的片段真删除）
+        for line_text, chars in lines:
+            masked = apply_redactions(line_text)
+            if masked == line_text:
                 continue
-            for line in block.get("lines", []):
-                for span in line.get("spans", []):
-                    original = span["text"]
-                    redacted = apply_redactions(original)
-                    if redacted == original:
-                        continue
+            for i1, i2 in _masked_char_ranges(line_text, masked):
+                frag = line_text[i1:i2]
+                if not _is_sensitive_fragment(frag):
+                    _inc_count(counts, "跳过非实体片段")
+                    continue
+                _add(_char_span_rect(chars, i1, i2), frag)
 
-                    # 扩展边界 2px，防止边缘残留
-                    bbox = fitz.Rect(span["bbox"])
-                    bbox.x0 = max(0, bbox.x0 - 2)
-                    bbox.y0 = max(0, bbox.y0 - 2)
-                    bbox.x1 += 2
-                    bbox.y1 += 2
+        # 第二遍：姓名列坐标兜底
+        for rect, text in _collect_name_column_rects(page, lines):
+            _add(rect, text)
 
-                    # 黑色矩形遮盖
-                    page.draw_rect(bbox, color=(0, 0, 0), fill=(0, 0, 0), overlay=True)
+        # 第三遍：已确认姓名的全文传播（含散文、表格、页眉页脚）
+        for line_text, chars in lines:
+            for name in confirmed_names:
+                start = line_text.find(name)
+                while start != -1:
+                    _add(_char_span_rect(chars, start, start + len(name)), name)
+                    start = line_text.find(name, start + 1)
 
-                    # 在遮盖区域上写入脱敏占位符
-                    try:
-                        font_size = max(span.get("size", 10) * 0.75, 6)
-                        page.insert_text(
-                            (bbox.x0 + 1, bbox.y1 - 2),
-                            redacted,
-                            fontsize=font_size,
-                            color=(0.3, 0.3, 0.3),
-                            overlay=True,
-                        )
-                    except Exception:
-                        pass
+        if not targets:
+            continue
 
-                    _inc_count(counts, "文本遮盖")
-                    _detect_and_redact_logo_pdf(page, bbox, original)
+        for rect, text in targets:
+            if "银行" in text:
+                logo_probes.append((fitz.Rect(rect), text))
+            # 外扩 1.5pt，避免字形边缘残留
+            box = fitz.Rect(rect)
+            box.x0 = max(0, box.x0 - 1.5)
+            box.y0 = max(0, box.y0 - 1.5)
+            box.x1 += 1.5
+            box.y1 += 1.5
+            page.add_redact_annot(box, fill=(0, 0, 0))
+            _inc_count(counts, "文本遮盖")
+
+        # images=NONE：只删被框住的文字，不牵连页面里的图片资源
+        page.apply_redactions(
+            images=fitz.PDF_REDACT_IMAGE_NONE,
+            graphics=fitz.PDF_REDACT_LINE_ART_NONE,
+            text=fitz.PDF_REDACT_TEXT_REMOVE,
+        )
+
+        for bbox, text in logo_probes:
+            _detect_and_redact_logo_pdf(page, bbox, text)
 
     doc.save(output_path, garbage=4, deflate=True)
     doc.close()
