@@ -172,7 +172,8 @@ def test_split_is_equivalent_to_monolithic_baseline():
         if key == "org_name_rules":
             # 机构名通道的通用词表同样**只增不减**：新增通用部门/业务条线词
             # 只会减少误遮（如 2026-12-23 新增「投资银行部」「事业部」）。
-            b = dict(baseline[key]); m = dict(merged[key])
+            b = dict(baseline[key])
+            m = dict(merged[key])
             for fld in ("generic_words", "entity_words", "bank_abbreviations"):
                 assert set(b.get(fld, [])) <= set(m.get(fld, [])), (
                     f"org_name_rules.{fld} 丢失了既有词条")

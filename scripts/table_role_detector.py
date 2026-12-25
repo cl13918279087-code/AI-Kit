@@ -960,7 +960,7 @@ def detect_ppt_name_columns_by_shape(tbl_xml: str, min_names: int = 3,
     return out
 
 
-def _apply_shape_name_columns_ppt(tbl_xml: str) -> Tuple[str, int]:
+def _apply_shape_name_columns_ppt(tbl_xml: str) -> tuple[str, int]:
     """按列形态判定姓名列后逐格遮盖（R13 兜底通道）。
 
     只在 N-C 表头语义通道与 legacy 角色列通道都没有产出时调用。

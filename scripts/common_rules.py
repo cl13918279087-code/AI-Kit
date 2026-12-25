@@ -7440,7 +7440,7 @@ _PASSWORD_RE = re.compile(
 )
 
 
-def _apply_password_pass(text: str, counts: Dict[str, int]) -> str:
+def _apply_password_pass(text: str, counts: dict[str, int]) -> str:
     """口令值脱敏：**同位数 X** 遮盖（2026-12-24 用户口径）。
 
     背景：`初始密码为Hxitsm01。` 之前完全漏遮——原 5 条固定规则要求
@@ -8014,8 +8014,8 @@ _URL_PROTECT_RE = re.compile(
 )
 
 
-def protect_urls(text: str) -> Tuple[str, List[str]]:
-    tokens: List[str] = []
+def protect_urls(text: str) -> tuple[str, list[str]]:
+    tokens: list[str] = []
 
     def _stash(m: re.Match) -> str:
         tokens.append(m.group(0))
@@ -8024,7 +8024,7 @@ def protect_urls(text: str) -> Tuple[str, List[str]]:
     return _URL_PROTECT_RE.sub(_stash, text), tokens
 
 
-def restore_urls(text: str, tokens: List[str]) -> str:
+def restore_urls(text: str, tokens: list[str]) -> str:
     for i, tok in enumerate(tokens):
         text = text.replace(f"\x00URL{i}\x00", tok)
     return text

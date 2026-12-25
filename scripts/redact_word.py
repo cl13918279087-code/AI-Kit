@@ -1483,7 +1483,7 @@ def _process_table_form_names(doc_xml: Path, counts: dict) -> None:
         root = tree.getroot()
         W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
-        from name_region_detector import is_person_header, is_name_shaped, redact_name_cell
+        from name_region_detector import is_person_header, is_name_shaped
         from common_rules import redistribute_paragraph
 
         # 角色标签里还有一批「非人角色但常用于表单」的词，一并纳入
@@ -1548,7 +1548,8 @@ def _process_table_form_names(doc_xml: Path, counts: dict) -> None:
                         continue
                     new_combined = "".join(parts)
                     new_texts = redistribute_paragraph(node_texts, new_combined)
-                    for t_elem, old, new in zip(t_nodes, node_texts, new_texts):
+                    for t_elem, old, new in zip(t_nodes, node_texts, new_texts,
+                                                strict=False):
                         if old != new:
                             t_elem.text = new
                             modified = True
@@ -1664,7 +1665,7 @@ def _process_table_columns(doc_xml: Path, counts: dict) -> None:
                 return "".join(t.text or "" for t in cell.iter(f"{W}t")).strip()
 
             active_cols: set = set()
-            for ri, row in enumerate(rows):
+            for _ri, row in enumerate(rows):
                 cells = list(row.iter(f"{W}tc"))
                 row_headers = {}
                 for ci, cell in enumerate(cells):
@@ -1704,7 +1705,8 @@ def _process_table_columns(doc_xml: Path, counts: dict) -> None:
                     if new_combined == combined:
                         continue
                     new_texts = _rd(node_texts, new_combined)
-                    for t_elem, old, nw in zip(t_nodes, node_texts, new_texts):
+                    for t_elem, old, nw in zip(t_nodes, node_texts, new_texts,
+                                               strict=False):
                         if old != nw:
                             t_elem.text = nw
                             modified = True
@@ -1728,12 +1730,13 @@ def _process_table_columns(doc_xml: Path, counts: dict) -> None:
                     combined = "".join(node_texts)
                     if not combined.strip():
                         continue
-                    from common_rules import apply_redactions, redistribute_paragraph
+                    from common_rules import redistribute_paragraph
                     new_combined = _mask_confirmed_name_cell(combined)
                     if new_combined == combined:
                         continue
                     new_texts = redistribute_paragraph(node_texts, new_combined)
-                    for t_elem, old, new in zip(t_nodes, node_texts, new_texts):
+                    for t_elem, old, new in zip(t_nodes, node_texts, new_texts,
+                                                strict=False):
                         if old != new:
                             t_elem.text = new
                             modified = True

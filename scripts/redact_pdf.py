@@ -332,14 +332,15 @@ def redact_pdf_text(input_path: str, output_path: str) -> dict:
         logo_probes = []      # 交给 Logo 检测的 (bbox, 原文)
         seen_rects = []       # 去重：同一格不要重复计数
 
-        def _add(rect, frag):
+        def _add(rect, frag, _targets=targets, _seen=seen_rects):
+            # 默认参数绑定，避免 B023（闭包捕获循环变量）
             if rect is None:
                 return
             key = (round(rect.x0, 1), round(rect.y0, 1), round(rect.x1, 1), round(rect.y1, 1))
-            if key in seen_rects:
+            if key in _seen:
                 return
-            seen_rects.append(key)
-            targets.append((rect, frag))
+            _seen.append(key)
+            _targets.append((rect, frag))
 
         # 第一遍：行级规则（命中后过形态闸门，只对像实体的片段真删除）
         for line_text, chars in lines:
