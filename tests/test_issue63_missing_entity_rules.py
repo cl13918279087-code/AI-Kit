@@ -75,7 +75,7 @@ def test_ambiguous_abbreviations_excluded():
 def test_patterned_digits_masked():
     for s in ("123123", "888888", "456456", "121212"):
         out = apply_redactions(s)
-        assert "******" in out, f"{s} -> {out}"
+        assert "X" * len("123123") in out or "XXXXXX" in out, f"{s} -> {out}"
         assert s not in out, f"{s} 未脱敏"
 
 
@@ -88,20 +88,44 @@ def test_password_context_masked():
     ]
     for s in cases:
         out = apply_redactions(s)
-        assert "******" in out, f"{s} -> {out}"
+        assert "X" * len("123123") in out or "XXXXXX" in out, f"{s} -> {out}"
+
+
+def test_alnum_password_same_length_x():
+    """字母数字混合口令：按同位数 X 遮盖（2026-12-24 用户口径）。
+
+    真实语料：`用户名为6位员工号，初始密码为Hxitsm01。`
+    原固定规则要求「密码」后紧跟冒号或空白且只认纯数字，本句全漏。
+    """
+    cases = {
+        "用户名为6位员工号，初始密码为Hxitsm01。": "Hxitsm01",
+        "登录口令是 welcome2024": "welcome2024",
+        "密码：Abc@1234": "Abc@1234",
+        "初始密码：123123": "123123",
+    }
+    for src, pwd in cases.items():
+        out = apply_redactions(src)
+        assert pwd not in out, f"口令未脱敏：{src} -> {out}"
+        assert "X" * len(pwd) in out, f"遮盖长度不符（应同位数 X）：{src} -> {out}"
+
+
+def test_password_label_without_value_kept():
+    """没有值的「密码」字样不得被吞（如「密码长度不少于8位」「密码重置成功」）。"""
+    for s in ("密码长度不少于8位", "密码重置成功", "忘记密码请联系管理员"):
+        assert apply_redactions(s) == s, f"{s} -> {apply_redactions(s)}"
 
 
 def test_dates_kept():
     """日期形态不得被数字口令通道误脱。
 
     注意：`2011-10-12` 命中既有的日期归一化规则（→ `YYYY/MM/DD`），属既有行为，
-    此处只断言它**不被口令通道**脱成 `******`。
+    此处只断言它**不被口令通道**脱成 `XXXXXX`。
     """
     for s in ("日期20111012", "20111012", "年月201110", "版本号 20240101"):
         out = apply_redactions(s)
         assert out == s, f"日期/版本形态被误脱：{s} -> {out}"
     out = apply_redactions("2011-10-12")
-    assert "******" not in out, out
+    assert "XXXXXX" not in out, out
 
 
 def test_business_numbers_kept():
@@ -135,7 +159,7 @@ def test_password_context_across_adjacent_cells():
     xml = ('<c r="A1"><v>登录密码</v></c><c r="B1"><v>888888</v></c>')
     out = common_rules.apply_redactions_xml_aware(xml)[0]
     assert "888888" not in out, f"相邻单元格口令未脱敏：{out}"
-    assert "******" in out, out
+    assert "XXXXXX" in out, out
 
 
 def test_unrelated_cell_keyword_does_not_mask_business_number():

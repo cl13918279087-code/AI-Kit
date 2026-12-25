@@ -182,7 +182,9 @@ def test_l1_03_disabled_types_not_redacted():
     # 固话：启用 → 全遮
     assert "010-12345678" not in cr.apply_redactions("固话010-12345678")
     # 组织名 ORG：启用（非通用后缀命中 → 整段脱敏）
-    assert cr.apply_redactions("某某事业部") == "某某XXXX"
+    # 2026-12-23：用户口径——「事业部」「投资银行部」等业务条线名属通用职能，
+    # 加入 org_name_rules.generic_words 保留；ORG 启用证据改用未列入通用词的「部」。
+    assert cr.apply_redactions("某某部") == "XXXX"
     # 通用机构词：按 D-4/D-8 口径整段保留
     assert cr.apply_redactions("财务部") == "财务部"
     # 机构链口径（D-11 补强，Issue #63 批次四）：机构类型后缀链保留，

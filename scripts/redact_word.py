@@ -113,6 +113,8 @@ def redact_docx(input_path: str, output_path: str, detector=None) -> dict:
         # ②b R-㉘（v1.3.9，响应 Issue #15-C9，赵辉）：表头驱动列脱敏
         # 表头含"变更人/修改人/审核人/修订人"等关键词的列 → 整列人名脱敏
         _process_table_columns(doc_xml, counts)
+        # ②c 表单式表格（标签格 + 值格）：主持人/记录人/与会人员等
+        _process_table_form_names(doc_xml, counts)
 
         # ③ 处理页眉页脚（*.xml）
         # 【Issue #86】每个部件独立包裹：某部件异常不再中断整篇处理，
@@ -532,7 +534,7 @@ def _process_word_xml_with_llm(path: Path, detector=None, label: str = "") -> di
             try:
                 _cfg = _json.load(open(Path(__file__).parent.parent / "config.json", encoding="utf-8"))
                 _surname_pool = _cfg.get("surname_pool", "")
-            except Exception:
+            except Exception:  # aikit-bare-except: 预期=OSError/JSONDecodeError 兜底=用内置姓氏池 降级=否
                 _surname_pool = "赵钱孙杨戈藏吴郑王冯陈褚卫蒋沈曾符朱秦尤许何吕施张孔曹严华金魏陶姜戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳酆鲍史唐费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜阮蓝闵席季麻强贾路娄危江童颜郭梅盛林刁钟徐骆高夏蔡田樊胡凌霍虞万支柯昝管卢莫经房裘缪干解应宗丁宣邓单洪包诸左石崔吉钮龚林门龙段郑孔牛童浦施零厉刘卓曾廖"
             for para in para_list:
                 if 2 <= len(para) <= 300:
@@ -553,7 +555,7 @@ def _process_word_xml_with_llm(path: Path, detector=None, label: str = "") -> di
                 def _llm_call():
                     try:
                         result_holder[0] = detector.detect(llm_input)
-                    except Exception as e:
+                    except Exception as e:  # aikit-bare-except: 预期=检测器任意异常 兜底=记录异常由主流程降级为纯规则 降级=是
                         result_holder[1] = e
                 t = threading.Thread(target=_llm_call)
                 t.daemon = True
@@ -1319,7 +1321,7 @@ def _redact_bank_logos(media_dir: Path, force_names: set = None) -> None:
                     if 5000 <= area <= 100000 and w > h * 2:
                         redact = True
                         reason = f"尺寸{w}x{h}(面积{area})符合logo特征"
-            except Exception:
+            except Exception:  # aikit-bare-except: 预期=图片尺寸读取失败 兜底=跳过该图特征判定 降级=否
                 pass
 
         if redact:
@@ -1426,6 +1428,139 @@ _TABLE_HEADER_COL_KEYWORDS = (
 )
 
 
+def _mask_confirmed_name_cell(text: str) -> str:
+    """在**已确认是姓名列/姓名格**的上下文里做姓名遮盖。
+
+    三级兜底（2026-12-24 实测背景）：
+      1. 全局规则 `apply_redactions`；
+      2. `redact_name_cell(relaxed=True)` —— 放宽字频闸门；
+      3. 仍然不动时（如「柯建伟」「商毅」被 name evidence 闸门拦下），
+         只要 `is_name_shaped` 成立就按形态强制遮盖。
+    列头/标签已声明"这里是人名"，上下文本身就是证据，不必再过字频闸门。
+    """
+    from common_rules import apply_redactions
+    from name_region_detector import redact_name_cell, is_name_shaped
+    import re as _re
+
+    out = apply_redactions(text)
+    # 全局规则可能只遮了括号内名单、漏掉主格名（「许浩（王艳丽、黄司政）」→
+    # 「许浩（XXX、XXX）」）。因此不因「已有改动」就提前返回，继续往下兜底。
+    out2 = redact_name_cell(out, relaxed=True)
+    if out2 != out:
+        out = out2
+    changed = out != text
+    parts = _re.split(r"([、，,；;（）()/\s]+)", out)
+    for i, part in enumerate(parts):
+        if i % 2 == 1:
+            continue
+        token = part.strip()
+        if token and is_name_shaped(token):
+            parts[i] = part.replace(token, "XXX")
+            changed = True
+    return "".join(parts) if changed else text
+
+
+def _process_table_form_names(doc_xml: Path, counts: dict) -> None:
+    """「标签+值」型表格里的姓名脱敏（表单式表格）。
+
+    【为什么需要它】2026-12-23 实测：会议纪要这类表格不是「列式」表，
+    而是「标签格 + 值格」的表单布局，例如一行里依次是：
+
+        主持人 | 舒萍 | 记录人 | 杨平 | ...
+
+    列式检测（`_process_table_columns`）看表头词，永远判不出姓名列；
+    而全局规则只认「锚词 + 中文冒号」，`主持人 舒萍` 中间没有冒号 → 全漏。
+    实测「差异分析启动会」漏 5 处（舒萍、杨平×3、韩慧丽），本条通道即为此而设。
+
+    规则：某格文本命中人角色标签（`is_person_header` 或锚点词）时，
+    对其**右侧相邻格**做姓名脱敏（支持顿号/逗号/空格分隔的名单）。
+    """
+    if not doc_xml or not doc_xml.exists():
+        return
+    try:
+        from lxml import etree as ET
+        tree = ET.parse(str(doc_xml))
+        root = tree.getroot()
+        W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+        from name_region_detector import is_person_header, is_name_shaped
+        from common_rules import redistribute_paragraph
+
+        # 角色标签里还有一批「非人角色但常用于表单」的词，一并纳入
+        _FORM_LABELS = {
+            "主持人", "记录人", "参会人", "参加人", "与会人员", "参会人员",
+            "姓名", "成员", "组员", "联系人", "接口人", "负责人", "经办人",
+            "审核人", "复核人", "编制人", "拟稿人", "批准人", "签字人",
+        }
+
+        def _cell_text(cell) -> str:
+            return "".join(t.text or "" for t in cell.iter(f"{W}t"))
+
+        def _is_label(txt: str) -> bool:
+            t = txt.strip().rstrip("：:")
+            if not t or len(t) > 8:
+                return False
+            if t in _FORM_LABELS:
+                return True
+            try:
+                return bool(is_person_header(t))
+            except Exception:  # noqa: BLE001
+                return False
+
+        def _split_tokens(txt: str):
+            """按常见分隔符切名单，保留分隔符以便原样回填。"""
+            import re as _re
+            return _re.split(r"([、，,；;/\s]+)", txt)
+
+        modified = False
+        for tbl in root.iter(f"{W}tbl"):
+            for row in tbl.iter(f"{W}tr"):
+                cells = list(row.iter(f"{W}tc"))
+                for idx, cell in enumerate(cells):
+                    if not _is_label(_cell_text(cell)):
+                        continue
+                    # 右侧相邻格是值格
+                    if idx + 1 >= len(cells):
+                        continue
+                    val_cell = cells[idx + 1]
+                    if _is_label(_cell_text(val_cell)):
+                        continue  # 连续标签（合并表头），跳过
+                    t_nodes = list(val_cell.iter(f"{W}t"))
+                    if not t_nodes:
+                        continue
+                    node_texts = [t.text or "" for t in t_nodes]
+                    combined = "".join(node_texts)
+                    if not combined.strip():
+                        continue
+                    parts = _split_tokens(combined)
+                    changed = False
+                    for pi, part in enumerate(parts):
+                        token = part.strip()
+                        if not token or pi % 2 == 1:  # 奇数位是分隔符
+                            continue
+                        if not is_name_shaped(token):
+                            continue
+                        masked = _mask_confirmed_name_cell(token)
+                        if masked and masked != token:
+                            parts[pi] = part.replace(token, masked)
+                            changed = True
+                    if not changed:
+                        continue
+                    new_combined = "".join(parts)
+                    new_texts = redistribute_paragraph(node_texts, new_combined)
+                    for t_elem, old, new in zip(t_nodes, node_texts, new_texts,
+                                                strict=False):
+                        if old != new:
+                            t_elem.text = new
+                            modified = True
+                            counts["表格表单姓名"] = counts.get("表格表单姓名", 0) + 1
+
+        if modified:
+            tree.write(str(doc_xml), encoding="UTF-8", xml_declaration=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"  [警告] 表单式表格姓名脱敏失败: {e}", file=sys.stderr)
+
+
 def _process_table_columns(doc_xml: Path, counts: dict) -> None:
     """
     遍历 document.xml 中的所有表格，对判定为「姓名列」的列执行姓名脱敏。
@@ -1521,6 +1656,62 @@ def _process_table_columns(doc_xml: Path, counts: dict) -> None:
                 if hcount == 1:
                     header_count = 2  # 1 行表头未判定出姓名列，保留 2 行表头语义
 
+            # 【2026-12-24 补强】行内表头扫描：Word 表格常把一个表里塞进多个段落，
+            # 表头不在第 1 行而在中间（如「决议事项」表头在 r13，前 13 行是基本信息）。
+            # 只取前 2 行做表头必然漏判。这里自上而下滚动维护"当前生效的姓名列"。
+            from name_region_detector import is_person_header as _is_person_header
+
+            def _cell_plain(cell) -> str:
+                return "".join(t.text or "" for t in cell.iter(f"{W}t")).strip()
+
+            active_cols: set = set()
+            for _ri, row in enumerate(rows):
+                cells = list(row.iter(f"{W}tc"))
+                row_headers = {}
+                for ci, cell in enumerate(cells):
+                    txt = _cell_plain(cell)
+                    if not txt or txt.isdigit() or len(txt) > 8:
+                        continue
+                    bare = txt.rstrip("：:").split("\n")[0]
+                    hit = bare in _TABLE_HEADER_COL_KEYWORDS
+                    if not hit:
+                        try:
+                            hit = bool(_is_person_header(bare))
+                        except Exception:  # noqa: BLE001
+                            hit = False
+                    if hit:
+                        row_headers[ci] = bare
+                if row_headers:
+                    # 表头行本身不动，其声明的列对其后所有行生效
+                    active_cols |= set(row_headers)
+                    continue
+                if not active_cols:
+                    continue
+                for ci in active_cols:
+                    if ci >= len(cells):
+                        continue
+                    t_nodes = list(cells[ci].iter(f"{W}t"))
+                    if not t_nodes:
+                        continue
+                    node_texts = [t.text or "" for t in t_nodes]
+                    combined = "".join(node_texts)
+                    if not combined.strip():
+                        continue
+                    from common_rules import redistribute_paragraph as _rd
+                    from name_region_detector import is_name_shaped as _shaped
+                    if not _shaped(combined.strip()):
+                        continue
+                    new_combined = _mask_confirmed_name_cell(combined)
+                    if new_combined == combined:
+                        continue
+                    new_texts = _rd(node_texts, new_combined)
+                    for t_elem, old, nw in zip(t_nodes, node_texts, new_texts,
+                                               strict=False):
+                        if old != nw:
+                            t_elem.text = nw
+                            modified = True
+                            counts["表头列脱敏"] = counts.get("表头列脱敏", 0) + 1
+
             if not redact_cols:
                 continue
 
@@ -1539,17 +1730,13 @@ def _process_table_columns(doc_xml: Path, counts: dict) -> None:
                     combined = "".join(node_texts)
                     if not combined.strip():
                         continue
-                    from common_rules import apply_redactions, redistribute_paragraph
-                    new_combined = apply_redactions(combined)
-                    # N-C：列头已声明该列是人名 → 对全局规则漏网的项补漏
-                    # （如「樊霖」这类高危姓+单字名，全局字频闸门会漏掉）
-                    if new_combined == combined:
-                        from name_region_detector import redact_name_cell
-                        new_combined = redact_name_cell(combined)
+                    from common_rules import redistribute_paragraph
+                    new_combined = _mask_confirmed_name_cell(combined)
                     if new_combined == combined:
                         continue
                     new_texts = redistribute_paragraph(node_texts, new_combined)
-                    for t_elem, old, new in zip(t_nodes, node_texts, new_texts):
+                    for t_elem, old, new in zip(t_nodes, node_texts, new_texts,
+                                                strict=False):
                         if old != new:
                             t_elem.text = new
                             modified = True

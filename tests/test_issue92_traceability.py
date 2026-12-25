@@ -162,6 +162,26 @@ def test_split_is_equivalent_to_monolithic_baseline():
             assert set(diff) <= {"BANK_CARD"}, (
                 f"replacement 出现预期外变更：{sorted(diff)}")
             continue
+        if key == "common_word_guards":
+            # 整词保护表是**只增不减**的安全词表：新增条目只会减少误遮，
+            # 不放宽任何脱敏边界（2026-12-23 新增产品名/业务短语 8 条）。
+            # 与 biz_guard_words 同口径：允许新增，禁止删除既有保护词。
+            assert set(baseline[key]) <= set(merged[key]), (
+                "common_word_guards 丢失了既有保护词")
+            continue
+        if key == "org_name_rules":
+            # 机构名通道的通用词表同样**只增不减**：新增通用部门/业务条线词
+            # 只会减少误遮（如 2026-12-23 新增「投资银行部」「事业部」）。
+            b = dict(baseline[key])
+            m = dict(merged[key])
+            for fld in ("generic_words", "entity_words", "bank_abbreviations"):
+                assert set(b.get(fld, [])) <= set(m.get(fld, [])), (
+                    f"org_name_rules.{fld} 丢失了既有词条")
+            for fld in set(b) | set(m):
+                if fld in ("generic_words", "entity_words", "bank_abbreviations"):
+                    continue
+                assert b.get(fld) == m.get(fld), f"org_name_rules.{fld} 取值被改变"
+            continue
         if key == "biz_guard_words":
             # 业务保护词表只允许"新增保护词"（如 #98 收尾新增的「任务」），
             # 不得删除或改写既有条目——拆分本身不应改变任何已有词。

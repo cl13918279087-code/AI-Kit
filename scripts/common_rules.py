@@ -2812,6 +2812,10 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
         # D13（赵辉，第6批，2026-10-09）：业态词保留表扩充——"个人"前缀
         # "个人银行账户报送系统"整体保留；"个人商业银行客户"中"个人商业银行"保留
         "个人银行", "个人商业银行",
+        # 2026-12-23 用户口径：银行业务条线名是通用职能，不是具体机构 → 不脱敏。
+        # 「投资银行部」「零售银行部」被当成「XX银行」遮掉属误遮；
+        # 而「建行」「微众银行」这类有唯一指向的机构简称仍须脱敏。
+        "投资银行", "公司银行", "零售银行", "私人银行", "小微银行", "普惠银行",
     }
     _BANK_COLLECTIVE_RE = re.compile(
         r"(全省|全辖|辖内|各级|各)(农商|农村商业|农信|农合)(银行|行)"
@@ -3128,7 +3132,7 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
                 # 全角标点(、，。 etc)不阻断匹配，如"总行、分行"中分行应被替换
                 rf'(?<![一-龥a-zA-Z0-9])(?:' + '|'.join(parts) + rf')(?![一-龥a-zA-Z0-9\u3000-\u303f\uff00-\uffef])'
             ),
-            lambda m: "XX" + m.group(0)
+            _make_standalone_suffix_repl()
         ))
 
     # R-㉖（v1.3.9，响应 Issue #15-C7，赵辉）：项目代号脱敏（从 config.json project_codes 读取）
@@ -3343,15 +3347,8 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
     # ---------- 12. 密码信息 ----------
     # 匹配"密码"后紧跟的数字串，替换为 ******
     # 同时兼容"密码为/密码：/密码 " 等格式
-    password_patterns = [
-        (r'密码[：:\s]*\d{6,}', '******'),
-        (r'pwd[：:\s]*[a-zA-Z0-9]{6,}', '******'),
-        (r'passwd[：:\s]*[a-zA-Z0-9]{6,}', '******'),
-        (r'口令[：:\s]*[a-zA-Z0-9]{4,}', '******'),
-        (r'pin[码]?[：:\s]*\d{4,}', '******'),
-    ]
-    for ptn, repl in password_patterns:
-        patterns.append((re.compile(ptn, re.IGNORECASE), repl))
+    # 2026-12-24：固定 `******` 的 5 条规则下线，改由 `_apply_password_pass`
+    #   统一处理（同位数 X 遮盖，支持字母数字混合口令，如 Hxitsm01）。
 
     # ---------- 13. 组织名（在姓名之后，避免阻挡姓名） ----------
     # 仅匹配真正的组织层级：明确机构词，或 2个汉字+组织后缀（需前后都不是汉字）
@@ -7433,6 +7430,48 @@ def _digit_is_field_value(line: str, start: int) -> bool:
     return any(tail.endswith(k) for k in _DIGIT_FIELD_VALUE_KEYWORDS)
 
 
+_PASSWORD_RE = re.compile(
+    r"(?P<label>初始密码|登录密码|登陆密码|交易密码|原密码|新密码|密码|口令|"
+    r"passwd|password|pwd|pin码|pin)"
+    # 连接词允许开括号：真实语料里常见「密码（622695）」「密码(Abc123)」
+    r"(?P<sep>[ \t]*[（(\[【]?[ \t]*(?:为|是|＝|=|：|:)?[ \t]*)"
+    r"(?P<val>[A-Za-z0-9][A-Za-z0-9!@#$%^&*._\-]{3,31})",
+    re.IGNORECASE,
+)
+
+
+def _apply_password_pass(text: str, counts: dict[str, int]) -> str:
+    """口令值脱敏：**同位数 X** 遮盖（2026-12-24 用户口径）。
+
+    背景：`初始密码为Hxitsm01。` 之前完全漏遮——原 5 条固定规则要求
+    「密码」后紧跟冒号或空白且只认纯数字，写成「密码为 Abc123」就漏了。
+
+    口径：
+      - 标签词：密码 / 口令 / 初始密码 / 登录密码 / 交易密码 / pwd / passwd / pin；
+      - 连接词：为 / 是 / ＝ / = / ： / : 或直接空白；
+      - 值：≥4 位字母数字（可含常见符号）；
+      - 输出：与原文等长的 X（`123123` → `XXXXXX`，`Hxitsm01` → `XXXXXXXX`）。
+
+    守卫：
+      - 值必须是 ASCII 字母数字开头，中文不会被吞；
+      - 日期形态（20111012）跳过，交给日期规则；
+      - 已经是全 X 的串跳过，避免二次遮盖。
+    """
+    if not text or not isinstance(text, str):
+        return text
+
+    def _repl(m: re.Match) -> str:
+        val = m.group("val")
+        if set(val.upper()) == {"X"}:
+            return m.group(0)
+        if re.fullmatch(r"(?:19|20)\d{6}", val):
+            return m.group(0)
+        counts["密码"] = counts.get("密码", 0) + 1
+        return m.group("label") + m.group("sep") + "X" * len(val)
+
+    return _PASSWORD_RE.sub(_repl, text)
+
+
 def _apply_digital_password_pass(text: str, counts: Dict[str, int]) -> str:
     """D-9：独立数字口令脱敏（口径见上方注释）。
 
@@ -7487,7 +7526,8 @@ def _apply_digital_password_pass(text: str, counts: Dict[str, int]) -> str:
                 if not (sole_in_segment and patterned):
                     return m.group(0)
             counts["其他"] = counts.get("其他", 0) + 1
-            return "******"
+            # 2026-12-24 用户口径：口令脱敏按**同位数 X** 输出（123123 → XXXXXX）
+            return "X" * len(d)
         out_lines.append(_DIGIT_PWD_RE.sub(_repl, line))
     return "\n".join(out_lines)
 
@@ -7927,6 +7967,69 @@ def _name_guard_sub_counted(pattern: re.Pattern, text: str, replacement: str,
     return pattern.sub(_repl, text)
 
 
+def _make_standalone_suffix_repl():
+    """独立分支行后缀替换（带通用词守卫）。
+
+    2026-12-23 实测（对照标准件）：`“支行→分行（管理行）”` 这种**流程链**里的
+    机构类型词是通用名词，标准件原样保留；而 `总行、分行` 需要脱敏。
+    区分口径：
+      - 前后紧邻 `→`/`->`/`/` 视为流程链中的通用词 → 保留；
+      - 位于句首或句号/换行之后（做主语，如「支行需自备配钞现金。」）→ 保留。
+    """
+    def _repl(m):
+        text = m.string
+        start, end = m.start(), m.end()
+        prev_ch = text[start - 1] if start > 0 else ""
+        next_ch = text[end] if end < len(text) else ""
+        if prev_ch and prev_ch in "→>":
+            return m.group(0)
+        if next_ch and next_ch in "→>":
+            return m.group(0)
+        if prev_ch and prev_ch in "/／":
+            return m.group(0)
+        if not prev_ch or prev_ch in "。\n\r；;":
+            return m.group(0)
+        return "XX" + m.group(0)
+
+    return _repl
+
+
+# ---------------------------------------------------------------------------
+# R-⑰（2026-12-23）：URL / IPv4 保护机制
+#
+# 【决策记录】2026-12-23 用户拍板：**安全优先，内网地址一律遮**。
+#   理由：脱敏件只作参考、不交接收方使用，可读性让位于安全。
+#   故本机制**默认不接入** apply_redactions_counted；tests/test_issue76 里
+#   「IPv4/内网 URL 属有意脱敏项」的断言仍然有效。
+#   若将来改为可用优先，须同步修订该测试与安全文档，并留下决策记录。
+#
+# 实测问题：`1、登陆http://10.3.0.57:8080/gdums/login。` 被姓名通道当成姓名，
+# 输出 `XXX:8080/gdums/login`——操作指南里的系统地址一被遮，文档就不可用。
+# 标准件口径：URL 与内网 IP 原样保留。
+# 做法与 ISO 时间戳一致：先换成哨兵，跑完全部规则再原样还原。
+# ---------------------------------------------------------------------------
+_URL_PROTECT_RE = re.compile(
+    r"(?:https?://|ftp://)[A-Za-z0-9\.\-:@_~%+/?=&#;]+"
+    r"|\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{2,5})?\b"
+)
+
+
+def protect_urls(text: str) -> tuple[str, list[str]]:
+    tokens: list[str] = []
+
+    def _stash(m: re.Match) -> str:
+        tokens.append(m.group(0))
+        return f"\x00URL{len(tokens) - 1}\x00"
+
+    return _URL_PROTECT_RE.sub(_stash, text), tokens
+
+
+def restore_urls(text: str, tokens: list[str]) -> str:
+    for i, tok in enumerate(tokens):
+        text = text.replace(f"\x00URL{i}\x00", tok)
+    return text
+
+
 def apply_redactions_counted(text: str) -> Tuple[str, Dict[str, int]]:
     """
     对文本执行全量脱敏替换（链式顺序），并返回各类别的替换处数。
@@ -7942,6 +8045,9 @@ def apply_redactions_counted(text: str) -> Tuple[str, Dict[str, int]]:
     pre_patterns, name_patterns = _get_pattern_groups()
 
     result = text
+
+    # 2026-12-24：口令值通道（同位数 X）——须最先执行，看到原始串
+    result = _apply_password_pass(result, counts)
 
     # D-9（Issue #63）：独立数字口令——须在其它规则之前执行，
     # 以便看到未经改写的原始数字（日期形态识别依赖原始串）

@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from common_rules import apply_redactions, apply_redactions_counted, REDACTION_LABELS, protect_iso_datetimes, restore_iso_datetimes, redact_filename_stem, set_agent_decisions_override, load_agent_decisions
 from common_rules import apply_redactions_xml_aware
 from table_role_detector import process_xlsx_sheet_xml, collect_table_names
+from table_role_detector import parse_shared_strings, materialize_shared_strings
 from common_rules import inject_extra_names, clear_extra_names
 import secure_tmp
 import zip_guard
@@ -27,6 +28,11 @@ import zip_guard
 # ---------------------------------------------------------------------------
 # .xlsx 处理（OOXML / ZIP 格式）
 # ---------------------------------------------------------------------------
+
+# Issue #NEW（2026-12-23）：工作表 XML 里的单元格文本多数是 sharedStrings 索引，
+# 角色列检测与批量脱敏直接读 worksheet 只能读到数字 → 表头识别恒空、遮盖恒 0。
+# 这里在进入工作表处理前，先把原始共享字符串表加载进来用于就地展开。
+_SST_CACHE: list = []
 
 def redact_xlsx(input_path: str, output_path: str) -> dict:
     """处理 .xlsx 文件（直接操作 XML，保持格式不变）"""
@@ -53,6 +59,8 @@ def redact_xlsx(input_path: str, output_path: str) -> dict:
         # ① 共享字符串表（Excel 最常用文本存储位置）
         shared = tmp_dir / "xl" / "sharedStrings.xml"
         if shared.exists():
+            global _SST_CACHE
+            _SST_CACHE = parse_shared_strings(_decode_cjk_entities(shared.read_text("utf-8")))
             counts.update(_process_xml_file(shared, "共享字符串"))
 
         # ② 工作表 XML（内联文本）
@@ -129,6 +137,8 @@ def _process_xml_file(path: Path, label: str = "") -> dict:
     try:
         content = path.read_text("utf-8")
         content = _decode_cjk_entities(content)
+        if path.name.startswith("sheet") and path.suffix == ".xml" and _SST_CACHE:
+            content = materialize_shared_strings(content, _SST_CACHE)
         original = content
         # R-⑤（v1.3.2）：core.xml 的 ISO 8601 时间戳原样保留，防止日期规则
         # 命中日期部分产出非法时间戳（openpyxl 判定工作簿损坏）

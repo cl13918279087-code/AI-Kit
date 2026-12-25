@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from typing import List, Tuple, Set, Optional, Dict
 from html import unescape as _html_unescape
+from html import escape as _html_escape
 
 # ---------------------------------------------------------------------------
 # 角色列词表（N-A 层触发词）
@@ -47,7 +48,7 @@ def _load_anchor_role_words() -> Set[str]:
         cfg = _load_config()
         raw = (cfg.get("name_anchor_words") or {}).get("role") or []
         return {w for w in raw if isinstance(w, str) and w}
-    except Exception:
+    except Exception:  # aikit-bare-except: 预期=配置缺失/读取失败 兜底=返回空集用本地最小集 降级=否
         return set()
 
 
@@ -259,7 +260,7 @@ def _redact_tc_cell(tc_xml: str, mode: str = "strict",
     """对单个 `<a:tc>` 做 N-C token 级姓名遮盖。返回 (新 XML, 遮盖处数)。"""
     try:
         from name_region_detector import name_cell_spans
-    except Exception:
+    except Exception:  # aikit-bare-except: 预期=导入失败 兜底=跳过该格 降级=否
         return tc_xml, 0
     node_texts, det_text, owner = _cell_context(tc_xml)
     if not det_text.strip():
@@ -268,7 +269,7 @@ def _redact_tc_cell(tc_xml: str, mode: str = "strict",
         spans = name_cell_spans(det_text, allow_extra_surnames=True,
                                 relaxed=(mode == "relaxed"),
                                 d_column_confirm_ratio=d_column_confirm_ratio)
-    except Exception:
+    except Exception:  # aikit-bare-except: 预期=跨度计算异常 兜底=跳过该格 降级=否
         return tc_xml, 0
     if not spans:
         return tc_xml, 0
@@ -924,6 +925,97 @@ def _apply_nc_name_columns_ppt(tbl_xml: str) -> Tuple[str, int]:
             + tbl_xml[body_end:]), total
 
 
+def detect_ppt_name_columns_by_shape(tbl_xml: str, min_names: int = 3,
+                                     ratio: float = 0.5) -> set:
+    """对 PPT 表格按列统计「姓名形态」占比，判定姓名列（R13）。
+
+    给没有角色表头的表格用。实测背景：`尖刀测试总结.ppt` 的表格表头是
+    「序号 / 条线 / 穿珠子场景编写」，第三列整列都是人名，但没有任何角色词，
+    N-C 表头语义通道判不出来，括号里的人名靠全局规则遮了、主格的 5 个全漏。
+
+    判定与 xlsx 的 `detect_name_columns_by_shape` 同口径：
+    该列非空值 >= min_names 且姓名形态占比 >= ratio。
+    """
+    try:
+        from name_region_detector import is_name_shaped
+    except Exception:  # noqa: BLE001
+        return set()
+
+    rows = list(_PPT_TR_RE.finditer(tbl_xml))
+    if len(rows) < min_names + 1:
+        return set()
+    cols = {}
+    for row_m in rows[1:]:          # 跳过首行表头
+        for ci, cell_m in enumerate(_PPT_TC_RE.finditer(row_m.group(0))):
+            text = _extract_cell_text(cell_m.group(0)).strip()
+            if text:
+                cols.setdefault(ci, []).append(text)
+    out = set()
+    for ci, vals in cols.items():
+        if len(vals) < min_names:
+            continue
+        namey = sum(1 for v in vals if is_name_shaped(v))
+        if namey >= min_names and namey / len(vals) >= ratio:
+            out.add(ci)
+    return out
+
+
+def _apply_shape_name_columns_ppt(tbl_xml: str) -> tuple[str, int]:
+    """按列形态判定姓名列后逐格遮盖（R13 兜底通道）。
+
+    只在 N-C 表头语义通道与 legacy 角色列通道都没有产出时调用。
+    """
+    shape_cols = detect_ppt_name_columns_by_shape(tbl_xml)
+    if not shape_cols:
+        return tbl_xml, 0
+    rows = list(_PPT_TR_RE.finditer(tbl_xml))
+    new_rows = [r.group(0) for r in rows]
+    total = 0
+    for ri, row_m in enumerate(rows):
+        if ri == 0:
+            continue
+        row_xml = row_m.group(0)
+        edits = []
+        for ci, cell_m in enumerate(_PPT_TC_RE.finditer(row_xml)):
+            if ci not in shape_cols:
+                continue
+            cell_xml = cell_m.group(0)
+            cell_text = _extract_cell_text(cell_xml).strip()
+            if not cell_text:
+                continue
+            # 已确认是姓名列：该格里的每个姓名 token 都要遮（含括号内名单）。
+            # 单用 name_cell_spans(relaxed) 实测会漏掉名单里的一部分
+            # （「许浩（王艳丽、黄司政）」只遮了许浩与黄司政），
+            # 因此沿用 Word 侧确认列的 `_mask_confirmed_name_cell` 三级兜底。
+            try:
+                from redact_word import _mask_confirmed_name_cell
+                new_text = _mask_confirmed_name_cell(cell_text)
+            except Exception:  # noqa: BLE001
+                new_text = cell_text
+                new_cell, n = _redact_tc_cell(cell_xml, "relaxed")
+                if n:
+                    edits.append((cell_m.start(), cell_m.end(), new_cell))
+                    total += n
+                continue
+            if new_text != cell_text:
+                edits.append((cell_m.start(), cell_m.end(), _rebuild_tc(cell_xml, new_text)))
+                total += 1
+        if not edits:
+            continue
+        pieces, last = [], 0
+        for s_, e_, xml in edits:
+            pieces.append(row_xml[last:s_])
+            pieces.append(xml)
+            last = e_
+        pieces.append(row_xml[last:])
+        new_rows[ri] = "".join(pieces)
+    if not total:
+        return tbl_xml, 0
+    body_start = rows[0].end()
+    body_end = tbl_xml.rfind("</a:tbl>")
+    return (tbl_xml[:body_start] + "".join(new_rows[1:]) + tbl_xml[body_end:]), total
+
+
 def process_ppt_table_xml(slide_xml: str) -> Tuple[str, int]:
     """
     对 PPT 幻灯片 XML 执行表格角色列批量脱敏。
@@ -947,6 +1039,12 @@ def process_ppt_table_xml(slide_xml: str) -> Tuple[str, int]:
             return new_tbl
         role_cols, header_idx = _detect_role_columns_in_ppt_table(tbl_xml)
         if not role_cols:
+            # R13（2026-12-25）：表头无角色词、整列却是人名的表格 —
+            # 实测「穿珠子场景编写」列 5 个姓名全漏。走列形态兜底。
+            new_tbl, n_shape = _apply_shape_name_columns_ppt(tbl_xml)
+            if n_shape:
+                total_count += n_shape
+                return new_tbl
             # D15 加固（2026-10-26，Issue #48）：旧的角色词边界匹配
             # `(?<!\w)词(?!\w)` 对 CJK 表头失效（Python 的 \w 含 CJK），
             # 「对接负责人/开发负责人/测试负责人」整行不被识别为表头 →
@@ -1130,6 +1228,96 @@ def _detect_role_columns_in_xlsx_worksheet(ws_xml: str) -> Tuple[List[int], int]
     return sorted(expanded), header_row_num
 
 
+def detect_name_columns_by_shape(ws_xml: str, min_names: int = 3,
+                                ratio: float = 0.5) -> set:
+    """按列统计「姓名形态」占比，判定姓名列。
+
+    给没有可用表头的表格用（合并单元格、表头写成 A角/B角、或表头为空）。
+    判定：该列非空值 >= min_names，且其中姓名形态占比 >= ratio。
+    组织名/系统名/动作描述一般不会同时满足这两个条件。
+    """
+    try:
+        from name_region_detector import is_name_shaped
+    except Exception:  # noqa: BLE001
+        return set()
+
+    cols = {}
+    for row_m in _XLSX_ROW_RE.finditer(ws_xml):
+        for cell_m in _XLSX_CELL_RE.finditer(row_m.group(0)):
+            ref_m = _XLSX_CELL_ATTR_R.search(cell_m.group(1))
+            if not ref_m:
+                continue
+            col = _cell_ref_col(ref_m.group(1))
+            inner = cell_m.group(2)
+            is_m = re.search(r"<is><t[^>]*>(.*?)</t></is>", inner, re.S)
+            v_m = _XLSX_V_RE.search(inner)
+            text = (is_m.group(1) if is_m else (v_m.group(1) if v_m else "")).strip()
+            if text:
+                cols.setdefault(col, []).append(text)
+
+    out = set()
+    for col, vals in cols.items():
+        namey = sum(1 for v in vals if is_name_shaped(v))
+        if namey >= min_names and namey / len(vals) >= ratio:
+            out.add(col)
+    return out
+
+
+def _normalize_self_closing_cells(ws_xml: str) -> str:
+    """把 `<c r="A1" s="2"/>` 这类空单元格补成成对标签。
+
+    背景（2026-12-23 实测）：`_XLSX_CELL_RE` 是非贪婪的
+    `<c\b([^>]*)>(.*?)</c>`，遇到自闭合单元格时会把 `/>` 的 `>` 当成开标签结束，
+    然后一路匹配到**下一个**单元格的 `</c>`，导致紧随其后的那个单元格被整段吞掉、
+    既不参与表头识别也不参与脱敏。分工表 A 列每个姓名单元格前面都是自闭合空单元格，
+    于是名字全被跳过——「0 处遮盖」的直接原因之一。
+    """
+    return re.sub(r"<c\b([^>]*?)/>", r"<c\1></c>", ws_xml)
+
+
+def materialize_shared_strings(ws_xml: str, sst: list) -> str:
+    """把 `t="s"` 的共享字符串单元格就地展开为 inlineStr。
+
+    背景（2026-12-23 实测）：xlsx 的单元格文本绝大多数存在 sharedStrings.xml 里，
+    worksheet XML 里只有一个索引（如 `<v>12</v>`）。角色列检测与批量脱敏都直接读
+    worksheet，于是读到的是数字索引，表头识别恒为空、脱敏恒为 0——
+    人员分工表「59 个姓名 0 处遮盖」就是这么来的。
+    """
+    ws_xml = _normalize_self_closing_cells(ws_xml)
+    if not sst or 't="s"' not in ws_xml:
+        return ws_xml
+
+    def _repl(m):
+        attrs, inner = m.group(1), m.group(2)
+        if 't="s"' not in attrs:
+            return m.group(0)
+        vm = _XLSX_V_RE.search(inner)
+        if not vm:
+            return m.group(0)
+        try:
+            idx = int(vm.group(1))
+        except ValueError:
+            return m.group(0)
+        if idx < 0 or idx >= len(sst):
+            return m.group(0)
+        text = _html_escape(sst[idx])
+        new_attrs = attrs.replace('t="s"', 't="inlineStr"')
+        return f"<c{new_attrs}><is><t>{text}</t></is></c>"
+
+    return _XLSX_CELL_RE.sub(_repl, ws_xml)
+
+
+def parse_shared_strings(sst_xml: str) -> list:
+    """解析 sharedStrings.xml → 纯文本列表（按索引顺序）。"""
+    if not sst_xml:
+        return []
+    out = []
+    for si in re.finditer(r"<si>(.*?)</si>", sst_xml, re.S):
+        parts = re.findall(r"<t[^>]*>(.*?)</t>", si.group(1), re.S)
+        out.append(_html_unescape("".join(parts)))
+    return out
+
+
 def process_xlsx_worksheet(ws_xml: str) -> Tuple[str, int]:
     """
     对 XLSX worksheet XML 执行表格角色列批量脱敏。
@@ -1139,7 +1327,14 @@ def process_xlsx_worksheet(ws_xml: str) -> Tuple[str, int]:
     返回：(处理后 XML, 脱敏处数)
     """
     total_count = 0
+    ws_xml = _normalize_self_closing_cells(ws_xml)
     role_cols, header_row_num = _detect_role_columns_in_xlsx_worksheet(ws_xml)
+    shape_based = False
+    if not role_cols:
+        # 无表头（合并单元格/表头缺失）时按列形态兜底：整列多数像姓名即按姓名列处理
+        role_cols = detect_name_columns_by_shape(ws_xml)
+        header_row_num = -1
+        shape_based = True
     if not role_cols:
         return ws_xml, 0
 
@@ -1181,6 +1376,16 @@ def process_xlsx_worksheet(ws_xml: str) -> Tuple[str, int]:
                 cell_text = _html_unescape(is_m.group(1))
             if not cell_text:
                 continue
+            # 标签单元格（以冒号结尾，如「新开账号：」）是字段名不是姓名，
+            # 整列姓名脱敏必须跳过，否则会遮成「XXXX：」（实测 8 处）。
+            if cell_text.strip().endswith(("：", ":")):
+                continue
+            if shape_based:
+                # 形态兜底列里可能混有表头/标签单元格（如「新开账号：」）。
+                # 只遮姓名形态的单元格，避免把标签整体遮成 XXXX。
+                from name_region_detector import is_name_shaped as _shaped
+                if not _shaped(cell_text.strip()):
+                    continue
             redacted_text, n = _bulk_redact_chinese(cell_text)
             if n > 0:
                 total_count += n
