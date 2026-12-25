@@ -1443,13 +1443,13 @@ def _mask_confirmed_name_cell(text: str) -> str:
     import re as _re
 
     out = apply_redactions(text)
-    if out != text:
-        return out
-    out = redact_name_cell(text, relaxed=True)
-    if out != text:
-        return out
-    parts = _re.split(r"([、，,；;/\s]+)", text)
-    changed = False
+    # 全局规则可能只遮了括号内名单、漏掉主格名（「许浩（王艳丽、黄司政）」→
+    # 「许浩（XXX、XXX）」）。因此不因「已有改动」就提前返回，继续往下兜底。
+    out2 = redact_name_cell(out, relaxed=True)
+    if out2 != out:
+        out = out2
+    changed = out != text
+    parts = _re.split(r"([、，,；;（）()/\s]+)", out)
     for i, part in enumerate(parts):
         if i % 2 == 1:
             continue

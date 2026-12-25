@@ -925,6 +925,97 @@ def _apply_nc_name_columns_ppt(tbl_xml: str) -> Tuple[str, int]:
             + tbl_xml[body_end:]), total
 
 
+def detect_ppt_name_columns_by_shape(tbl_xml: str, min_names: int = 3,
+                                     ratio: float = 0.5) -> set:
+    """对 PPT 表格按列统计「姓名形态」占比，判定姓名列（R13）。
+
+    给没有角色表头的表格用。实测背景：`尖刀测试总结.ppt` 的表格表头是
+    「序号 / 条线 / 穿珠子场景编写」，第三列整列都是人名，但没有任何角色词，
+    N-C 表头语义通道判不出来，括号里的人名靠全局规则遮了、主格的 5 个全漏。
+
+    判定与 xlsx 的 `detect_name_columns_by_shape` 同口径：
+    该列非空值 >= min_names 且姓名形态占比 >= ratio。
+    """
+    try:
+        from name_region_detector import is_name_shaped
+    except Exception:  # noqa: BLE001
+        return set()
+
+    rows = list(_PPT_TR_RE.finditer(tbl_xml))
+    if len(rows) < min_names + 1:
+        return set()
+    cols = {}
+    for row_m in rows[1:]:          # 跳过首行表头
+        for ci, cell_m in enumerate(_PPT_TC_RE.finditer(row_m.group(0))):
+            text = _extract_cell_text(cell_m.group(0)).strip()
+            if text:
+                cols.setdefault(ci, []).append(text)
+    out = set()
+    for ci, vals in cols.items():
+        if len(vals) < min_names:
+            continue
+        namey = sum(1 for v in vals if is_name_shaped(v))
+        if namey >= min_names and namey / len(vals) >= ratio:
+            out.add(ci)
+    return out
+
+
+def _apply_shape_name_columns_ppt(tbl_xml: str) -> Tuple[str, int]:
+    """按列形态判定姓名列后逐格遮盖（R13 兜底通道）。
+
+    只在 N-C 表头语义通道与 legacy 角色列通道都没有产出时调用。
+    """
+    shape_cols = detect_ppt_name_columns_by_shape(tbl_xml)
+    if not shape_cols:
+        return tbl_xml, 0
+    rows = list(_PPT_TR_RE.finditer(tbl_xml))
+    new_rows = [r.group(0) for r in rows]
+    total = 0
+    for ri, row_m in enumerate(rows):
+        if ri == 0:
+            continue
+        row_xml = row_m.group(0)
+        edits = []
+        for ci, cell_m in enumerate(_PPT_TC_RE.finditer(row_xml)):
+            if ci not in shape_cols:
+                continue
+            cell_xml = cell_m.group(0)
+            cell_text = _extract_cell_text(cell_xml).strip()
+            if not cell_text:
+                continue
+            # 已确认是姓名列：该格里的每个姓名 token 都要遮（含括号内名单）。
+            # 单用 name_cell_spans(relaxed) 实测会漏掉名单里的一部分
+            # （「许浩（王艳丽、黄司政）」只遮了许浩与黄司政），
+            # 因此沿用 Word 侧确认列的 `_mask_confirmed_name_cell` 三级兜底。
+            try:
+                from redact_word import _mask_confirmed_name_cell
+                new_text = _mask_confirmed_name_cell(cell_text)
+            except Exception:  # noqa: BLE001
+                new_text = cell_text
+                new_cell, n = _redact_tc_cell(cell_xml, "relaxed")
+                if n:
+                    edits.append((cell_m.start(), cell_m.end(), new_cell))
+                    total += n
+                continue
+            if new_text != cell_text:
+                edits.append((cell_m.start(), cell_m.end(), _rebuild_tc(cell_xml, new_text)))
+                total += 1
+        if not edits:
+            continue
+        pieces, last = [], 0
+        for s_, e_, xml in edits:
+            pieces.append(row_xml[last:s_])
+            pieces.append(xml)
+            last = e_
+        pieces.append(row_xml[last:])
+        new_rows[ri] = "".join(pieces)
+    if not total:
+        return tbl_xml, 0
+    body_start = rows[0].end()
+    body_end = tbl_xml.rfind("</a:tbl>")
+    return (tbl_xml[:body_start] + "".join(new_rows[1:]) + tbl_xml[body_end:]), total
+
+
 def process_ppt_table_xml(slide_xml: str) -> Tuple[str, int]:
     """
     对 PPT 幻灯片 XML 执行表格角色列批量脱敏。
@@ -948,6 +1039,12 @@ def process_ppt_table_xml(slide_xml: str) -> Tuple[str, int]:
             return new_tbl
         role_cols, header_idx = _detect_role_columns_in_ppt_table(tbl_xml)
         if not role_cols:
+            # R13（2026-12-25）：表头无角色词、整列却是人名的表格 —
+            # 实测「穿珠子场景编写」列 5 个姓名全漏。走列形态兜底。
+            new_tbl, n_shape = _apply_shape_name_columns_ppt(tbl_xml)
+            if n_shape:
+                total_count += n_shape
+                return new_tbl
             # D15 加固（2026-10-26，Issue #48）：旧的角色词边界匹配
             # `(?<!\w)词(?!\w)` 对 CJK 表头失效（Python 的 \w 含 CJK），
             # 「对接负责人/开发负责人/测试负责人」整行不被识别为表头 →
