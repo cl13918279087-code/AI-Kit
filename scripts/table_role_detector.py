@@ -260,7 +260,7 @@ def _redact_tc_cell(tc_xml: str, mode: str = "strict",
     """对单个 `<a:tc>` 做 N-C token 级姓名遮盖。返回 (新 XML, 遮盖处数)。"""
     try:
         from name_region_detector import name_cell_spans
-    except Exception:
+    except Exception:  # aikit-bare-except: 预期=导入失败 兜底=跳过该格 降级=否
         return tc_xml, 0
     node_texts, det_text, owner = _cell_context(tc_xml)
     if not det_text.strip():
@@ -269,7 +269,7 @@ def _redact_tc_cell(tc_xml: str, mode: str = "strict",
         spans = name_cell_spans(det_text, allow_extra_surnames=True,
                                 relaxed=(mode == "relaxed"),
                                 d_column_confirm_ratio=d_column_confirm_ratio)
-    except Exception:
+    except Exception:  # aikit-bare-except: 预期=跨度计算异常 兜底=跳过该格 降级=否
         return tc_xml, 0
     if not spans:
         return tc_xml, 0
