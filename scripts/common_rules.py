@@ -3596,10 +3596,16 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
     #   实测症状：真实文档中「叶庄戚/廖商滕/张季巫/马娟」这类名单，
     #   张季巫（D16 确认真名）反而因块只捕获到「张季巫/」而漏脱。
     #   修正：改为**真正捕获**整块，块内一致性判据才真正生效。
+    # R14：块项同时接受「已脱敏占位符 X{3}」。
+    # 实测（差异分析启动会「缺席人员李旭、栗志芳、徐浩、张俊霞」）：
+    # 徐浩 被前置通道先遮成 XXX → 块正则只吃到「李旭、栗志芳」两截，
+    # 张俊霞失去同块一致性证据而漏遮。占位符本身就是已确认姓名，
+    # 纳入块项后块仍是完整名单。
+    _list_item_any = _list_item
     _list_block_re = re.compile(
         rf'(?<![a-zA-Z0-9])'
-        rf'(?P<block>(?:{_list_item})'
-        rf'(?:{_list_sep}(?:{_list_item})(?![a-zA-Z0-9]))+)'
+        rf'(?P<block>(?:{_list_item_any})'
+        rf'(?:{_list_sep}(?:{_list_item_any})(?![a-zA-Z0-9]))+)'
     )
     _d16_confirmed = set(_full_name_list)
     _name_rep_block = rep.get("NAME", "XXX")
@@ -3627,8 +3633,9 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
         block = m.group("block")
         # 分隔符用捕获组保留，避免 re.split 把顿号/逗号吃掉
         items = re.split(f"({_list_sep})", block)
-        # 块内是否含 D16 已确认真名？
-        if not any(it.strip() in _d16_confirmed for it in items):
+        # 块内是否含 D16 已确认真名（或已脱敏占位符）？
+        if not any(it.strip() in _d16_confirmed or it.strip() == _name_rep_block
+                   for it in items):
             return block  # 无确认真名 → 不动（避免把业务词并列误判为名单）
         if _is_protected_by_common_word(m.string, m.start(), m.end()):
             return block
@@ -3704,10 +3711,11 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
         rf'(?<![a-zA-Z0-9])(?:{"|".join(re.escape(s) for s in sorted(_s4_gated_surnames))})'
         rf'{name_char_class}{{1,2}}(?![a-zA-Z0-9])'
     )
+    _s4_item_any = _s4_item_pat
     _s4_block_re = re.compile(
         rf'(?<![a-zA-Z0-9])'
-        rf'(?P<block>(?:{_s4_item_pat})'
-        rf'(?:{_list_sep}(?:{_s4_item_pat})(?![a-zA-Z0-9]))+)'
+        rf'(?P<block>(?:{_s4_item_any})'
+        rf'(?:{_list_sep}(?:{_s4_item_any})(?![a-zA-Z0-9]))+)'
     )
 
     def _s4_rescue_repl(m: re.Match) -> str:
@@ -3720,6 +3728,9 @@ def _build_patterns() -> List[Tuple[re.Pattern, str]]:
         # 每一项都必须是严格的姓名形态，否则整块放弃
         for it in names:
             s = it.strip()
+            # R14：已脱敏占位符视为已知姓名项（它本来就是被遮掉的同块姓名）
+            if s == _name_rep_block:
+                continue
             if not (2 <= len(s) <= 3):
                 return block
             if s[0] not in _s4_gated_surnames:
@@ -5856,6 +5867,60 @@ def _apply_nc_region_name_pass(text: str, counts: Dict[str, int]) -> str:
     return out
 
 
+_NAME_LIST_SEP = "、，,/／"
+_NAME_LIST_DEFER_MIN_ITEMS = 3
+
+
+def _is_in_name_list_block(text: str, start: int, end: int) -> bool:
+    """判断 [start,end) 这个姓名是否处于「长顿号姓名名单块」中。
+
+    若是，则由 S2/S4 名单块规则整块处理（它们有块一致性证据，
+    能连带遮住块内库外的 3 字名）；通用词典层不应先动手把块截断。
+    条件从严：所在连续名单块须 ≥4 项，且每一项都是 2~4 字严格姓名形态
+    （短块（2~3 项）不推迟——实测推迟 2 项短块会让列形态兜底少遮 6 格）。
+    """
+    n = len(text)
+    if not (0 <= start < end <= n):
+        return False
+    if not ((start > 0 and text[start - 1] in _NAME_LIST_SEP)
+            or (end < n and text[end] in _NAME_LIST_SEP)):
+        return False
+    pool = _get_name_pool_set()
+    surnames = set(_get_gated_surnames())
+
+    def _item_ok(s: int, e: int) -> bool:
+        tok = text[s:e]
+        return (2 <= len(tok) <= 4 and tok[0] in surnames
+                and all(c in pool for c in tok[1:]))
+
+    # 向左扩到块首
+    s0 = start
+    while s0 > 0 and text[s0 - 1] in _NAME_LIST_SEP:
+        j = s0 - 1
+        k = j - 1
+        while k >= 0 and text[k] not in _NAME_LIST_SEP:
+            k -= 1
+        if not _item_ok(k + 1, j):
+            break
+        s0 = k + 1
+    # 向右扩到块尾
+    e0 = end
+    while e0 < n and text[e0] in _NAME_LIST_SEP:
+        k = e0 + 1
+        m = k
+        while m < n and text[m] not in _NAME_LIST_SEP:
+            m += 1
+        if not _item_ok(k, m):
+            break
+        e0 = m
+    block = text[s0:e0]
+    items = [it for it in re.split(r"[、，,/／]", block) if it]
+    if len(items) < _NAME_LIST_DEFER_MIN_ITEMS:
+        return False
+    return all(_item_ok(s0 + block.index(it), s0 + block.index(it) + len(it))
+               for it in items)
+
+
 def _apply_common_name_dict_pass(text: str, counts: Dict[str, int]) -> str:
     """通用人名词典层脱敏通道（Issue #55）。
 
@@ -5891,6 +5956,12 @@ def _apply_common_name_dict_pass(text: str, counts: Dict[str, int]) -> str:
     # 逆序替换，保证前面的坐标不受影响
     for start, end, cand in sorted(cands, key=lambda x: -x[0]):
         if locked_spans and _is_in_locked_span(locked_spans, start, end):
+            continue
+        # R14：顿号名单块成员推迟给 S2/S4 名单块规则整块处理。
+        #   实测（差异分析启动会「缺席人员李旭、栗志芳、徐浩、张俊霞」）：
+        #   本层先把 徐浩 遮成 XXX，块结构被截断 → S4 再也认不出这是名单，
+        #   张俊霞 失去同块一致性证据而漏遮。整块交给 S4 反而全都遮得住。
+        if _is_in_name_list_block(out, start, end):
             continue
         # Agent 评审决策跳过：命中片段在 skip 集合中 → 不遮盖
         if _get_skip_texts() and cand in _get_skip_texts():
@@ -6333,6 +6404,122 @@ def _atomic_prefix_is_slot(text: str, start: int) -> bool:
 
 def _atomic_is_sep(ch: str) -> bool:
     return ch in _NAME_ATOMIC_SEP_SET
+
+
+_NAME_CHAIN_MIN_CHARS = 6
+_NAME_CHAIN_MIN_TOKENS = 3
+_NAME_CHAIN_MIN_SCORE = 0.7
+
+
+def _segment_name_chain(run: str, surnames: set, pool: set):
+    """把无分隔的连续汉字串切成姓名序列（DP）。
+
+    【为什么允许部分不合形】
+      真实名单里总有一两个库外字（实测「蒲强」——「蒲」既不在姓氏池也不在
+      名字池，「成葭」的「葭」也不在池），若要求逐字合规，整串会因一个陌生
+      字被判 None、一个都不遮。故改为：优先切出「受闸门姓氏 + 池内字」的
+      3/2 字姓名，允许个别 token 不合形，但整串合形比例须 ≥0.7。
+
+    返回 (tokens, score)；无法完整切分返回 None。
+    """
+    n = len(run)
+    memo: dict = {}
+
+    def dp(i: int):
+        if i == n:
+            return (0, ())
+        if i in memo:
+            return memo[i]
+        best = None
+        for ln in (3, 2):
+            if i + ln > n:
+                continue
+            tok = run[i:i + ln]
+            if tok in _ANCHOR_EXCLUDED_NAMES:
+                continue
+            good = 1 if (tok[0] in surnames
+                         and all(c in pool for c in tok[1:])) else 0
+            if len(tok) == 2 and not good:
+                continue
+            rest = dp(i + ln)
+            if rest is None:
+                continue
+            cand = (rest[0] + good, (tok,) + rest[1])
+            if best is None or cand[0] > best[0] or (
+                    cand[0] == best[0] and len(cand[1]) < len(best[1])):
+                best = cand
+        memo[i] = best
+        return best
+
+    res = dp(0)
+    if not res:
+        return None
+    score, toks = res
+    if len(toks) < _NAME_CHAIN_MIN_TOKENS:
+        return None
+    if score < _NAME_CHAIN_MIN_SCORE * len(toks):
+        return None
+    return list(toks)
+
+
+def _apply_name_chain_pass(text: str, counts: dict[str, int]) -> str:
+    """R14：无分隔连续姓名串（文本框里一格多个姓名连写）整串脱敏。
+
+    【实测背景】尖刀组UAT3测试规划 第 2 页文本框里，一组姓名连写在一段
+    「黄华峰韩悦石艳平张乐韦俊辉张广霞刘鹤龄蒲强 …」——没有任何顿号/逗号，
+    名单块规则（要分隔符）与单名规则（要上下文）都够不着，3 字真名漏遮。
+
+    【闸门（为什么不会误伤散文）】
+      1. 只处理**连续汉字段**，整段必须能被 DP 切成 2~3 字中文词；
+      2. 切出的 token 中 ≥70% 必须是严格姓名形态（受闸门姓氏 + 名字池字），
+         且至少 3 个 token、总长 ≥6；
+      3. 任一段命中通用词保护/业务词保护即整串放弃。
+      普通句子含「的、了、是、在」等功能字与大量非人名双字词，
+      合形比例远低于 70% → 自动不触发。
+    """
+    if not text or not isinstance(text, str):
+        return text
+    surnames = set(_get_gated_surnames())
+    pool = _get_name_pool_set()
+    if not surnames or not pool:
+        return text
+    mask = get_replacement("NAME", "XXX")
+    out = []
+    n = len(text)
+    i = 0
+    changed = False
+    while i < n:
+        ch = text[i]
+        if "\u4e00" <= ch <= "\u9fff":
+            j = i
+            while j < n and "\u4e00" <= text[j] <= "\u9fff":
+                j += 1
+            run = text[i:j]
+            toks = None
+            if len(run) >= _NAME_CHAIN_MIN_CHARS:
+                toks = _segment_name_chain(run, surnames, pool)
+            if toks:
+                clean = True
+                pos = i
+                for tk in toks:
+                    if (_is_protected_by_common_word(text, pos, pos + len(tk))
+                            or _is_protected_by_biz_word(text, pos, pos + len(tk))
+                            or _is_protected_by_common_word_guard(text, pos, pos + len(tk))):
+                        clean = False
+                        break
+                    pos += len(tk)
+                if clean:
+                    out.append(mask * len(toks))
+                    counts["姓名"] = counts.get("姓名", 0) + len(toks)
+                    changed = True
+                    i = j
+                    continue
+            out.append(run)
+            i = j
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out) if changed else text
 
 
 def _apply_name_atomic_pass(text: str, counts: Dict[str, int]) -> str:
@@ -7926,7 +8113,10 @@ def _name_guard_sub_counted(pattern: re.Pattern, text: str, replacement: str,
         # 名字用字吞掉了（"演XXX和XXX线" → "演XXXXXX线"），
         # 这既会误伤已脱敏文本，也是二次脱敏不幂等的根因。
         # 英文人名由独立的英文通道处理，不走本通道。
-        if re.search(r"[A-Za-z]", m.group(0)):
+        # R14：名单块类规则（S2/S4）允许块内出现已脱敏占位符 XXX ——
+        #   那是同块先被前置通道遮掉的姓名，不是把占位符当名字吃。
+        if re.search(r"[A-Za-z]", m.group(0)) and not getattr(
+                replacement, "_wb_block_rule", False):
             return m.group(0)
         if _is_protected_by_common_word(m.string, g_start, g_end):
             return m.group(0)
@@ -8060,6 +8250,10 @@ def apply_redactions_counted(text: str) -> Tuple[str, Dict[str, int]]:
     # 【时机】亦须在**姓名规则组之前**：2 字层一旦先把「彭圣」替换成 XXX，
     #   后执行的通道再也看不到原始 3 字候选，无法原子化修复。
     result = _apply_name_atomic_pass(result, counts)
+
+    # R14：无分隔连续姓名串（文本框姓名连写）——须在姓名规则组之前，
+    # 与原子化通道同理：一旦被前置通道局部遮盖，整串就断了。
+    result = _apply_name_chain_pass(result, counts)
 
     # D-8（Issue #64）：银行全称/简称整段脱敏 + 通用部门名整段保护
     # （保护占位符在流水线末尾统一还原）

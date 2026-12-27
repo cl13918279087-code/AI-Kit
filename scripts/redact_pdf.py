@@ -118,6 +118,26 @@ _PDF_ROLE_HEADER_WORDS = frozenset({
 })
 
 
+# 传播守卫只看单字后缀（「计财」+「部」→ 机构词，不算人名传播）
+_ORG_TAIL_CHARS = frozenset("部处科室组局队")
+
+_ORG_TAIL_WORDS = (
+    "部", "处", "科", "室", "局", "组", "中心", "分行", "支行", "公司",
+    "团队", "小组", "委员会", "学院", "大学", "银行",
+)
+
+
+def _looks_like_org(frag: str) -> bool:
+    """机构/部门形态守卫。
+
+    实测误遮：第 9 页「业务部门」列里的「计财部」——「计」在姓氏表、
+    「财部」在名字池，于是被姓名列兜底当成 3 字姓名整格删除（黑块）。
+    凡是带机构后缀词的一律不是人名。
+    """
+    s = frag.strip()
+    return any(s.endswith(w) for w in _ORG_TAIL_WORDS)
+
+
 def _page_lines(page):
     """把页面还原成「行」，每行带字符级 bbox。
 
@@ -208,6 +228,8 @@ def _is_sensitive_fragment(frag: str) -> bool:
         return True
     if any(k in s for k in ("银行", "农商", "信用社", "支行", "分行", "银联")):
         return True
+    if _looks_like_org(s):
+        return False
     if "://" in s or "@" in s:
         return True
     # 纯数字型：日期、电话、卡号、账号（只由数字与分隔符组成）
@@ -217,6 +239,50 @@ def _is_sensitive_fragment(frag: str) -> bool:
         if digits >= 6 or (digits >= 4 and any(sep in s for sep in "-./")):
             return True
     return False
+
+
+def _name_candidates_from_line(line_text, chars):
+    """从一行里抽取「姓名形态」候选块。
+
+    为什么不能只看整行：
+      表格里「状态」与「责任人」常被合并成同一条 text line
+      （实测「完成 秦胜利【3.26】…」「进行中徐祖全」），整行不是
+      2~4 字纯汉字块 → 旧的 `_is_short_cjk(整行)` 直接判否 → 漏遮。
+      改为把整行按连续汉字段切开，再取各段的 2~4 字窗口，交给
+      表头列坐标去筛。
+    """
+    from name_region_detector import is_name_shaped
+
+    out = []
+    n = len(line_text)
+    i = 0
+    while i < n:
+        ch = line_text[i]
+        if not ("\u4e00" <= ch <= "\u9fff"):
+            i += 1
+            continue
+        j = i
+        while j < n and "\u4e00" <= line_text[j] <= "\u9fff":
+            j += 1
+        run = line_text[i:j]
+        windows = []
+        if 2 <= len(run) <= 4:
+            windows.append((0, len(run)))
+        else:
+            for ln in (2, 3, 4):
+                if len(run) >= ln + 2:
+                    windows.append((0, ln))
+                    windows.append((len(run) - ln, len(run)))
+        for ws, we in windows:
+            tok = run[ws:we]
+            if not (2 <= len(tok) <= 4):
+                continue
+            if _looks_like_org(tok):
+                continue
+            if is_name_shaped(tok, allow_extra_surnames=True):
+                out.append((_char_span_rect(chars, i + ws, i + we), tok))
+        i = j
+    return out
 
 
 def _collect_name_column_rects(page, lines):
@@ -243,8 +309,8 @@ def _collect_name_column_rects(page, lines):
         if stripped in _PDF_ROLE_HEADER_WORDS:
             headers.append((rect, stripped))
             continue
-        if _is_short_cjk(stripped) and is_name_shaped(stripped, allow_extra_surnames=True):
-            candidates.append((rect, stripped))
+        for cand in _name_candidates_from_line(line_text, chars):
+            candidates.append(cand)
 
     hits = []
     hit_keys = set()
@@ -363,7 +429,12 @@ def redact_pdf_text(input_path: str, output_path: str) -> dict:
             for name in confirmed_names:
                 start = line_text.find(name)
                 while start != -1:
-                    _add(_char_span_rect(chars, start, start + len(name)), name)
+                    end = start + len(name)
+                    # 机构后缀守卫：「计财」这类 2 字片段被传播进「计财部」
+                    # 会把部门名整段误删（实测第 9 页业务部门列变黑块）。
+                    if not (end < len(line_text)
+                            and line_text[end] in _ORG_TAIL_CHARS):
+                        _add(_char_span_rect(chars, start, end), name)
                     start = line_text.find(name, start + 1)
 
         if not targets:
