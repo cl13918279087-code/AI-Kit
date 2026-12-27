@@ -107,6 +107,7 @@ def redact_docx(input_path: str, output_path: str, detector=None) -> dict:
         # ② 处理 word/document.xml（正文）
         doc_xml = tmp_dir / "word" / "document.xml"
         if doc_xml.exists():
+            reset_confirmed_names()
             c = _process_word_xml_with_llm(doc_xml, detector, "正文")
             _merge_counts(counts, c)
 
@@ -115,6 +116,14 @@ def redact_docx(input_path: str, output_path: str, detector=None) -> dict:
         _process_table_columns(doc_xml, counts)
         # ②c 表单式表格（标签格 + 值格）：主持人/记录人/与会人员等
         _process_table_form_names(doc_xml, counts)
+
+        # ②d R14：已确认姓名的全文传播（含文本框/页眉页脚里的孤立出现）
+        #   姓名判定证据常在局部（姓名列/名单块），出现却散布全文；
+        #   实测「石艳平」在文本框单独成段处与正文叙述处双重漏遮。
+        try:
+            _propagate_confirmed_names(doc_xml, counts)
+        except Exception as e:  # aikit-bare-except: 预期=XML解析失败 兜底=跳过传播 降级=是
+            _mark_part_failure("姓名传播 正文", e)
 
         # ③ 处理页眉页脚（*.xml）
         # 【Issue #86】每个部件独立包裹：某部件异常不再中断整篇处理，
@@ -179,6 +188,96 @@ def redact_docx(input_path: str, output_path: str, detector=None) -> dict:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
     return counts
+
+
+# R14（2026-12-27）：文档级「已确认姓名」— 任一处被判定为姓名后，
+# 全文其余出现处一并遮盖。
+# 【实测背景】尖刀组UAT3测试规划：「石艳平」在文本框里单独成段（无上下文，
+#   规则够不着），但在正文「由运营零售的石艳平收集」处同样漏遮；
+#   人名的判定证据往往是**局部的**（某一处是姓名列），而出现是**全局的**。
+_DOC_CONFIRMED_NAMES: set = set()
+
+
+def reset_confirmed_names() -> None:
+    """每次文档处理开始前清空（避免跨文件串味）。"""
+    _DOC_CONFIRMED_NAMES.clear()
+
+
+def _record_confirmed_names(original: str, masked: str) -> None:
+    """把「原文 → 遮盖后」的差异片段登记为已确认姓名。"""
+    if not original or masked == original or not _DOC_CONFIRMED_NAMES.__class__:
+        return
+    from name_region_detector import is_name_shaped
+
+    try:
+        from common_rules import _segment_name_chain, _get_gated_surnames, _get_name_pool_set
+        import difflib
+    except ImportError:  # aikit-bare-except: 预期=导入失败 兜底=跳过登记 降级=是
+        return
+    sm = difflib.SequenceMatcher(None, original, masked, autojunk=False)
+    for tag, i1, i2, _j1, _j2 in sm.get_opcodes():
+        if tag not in ("replace", "delete") or i2 <= i1:
+            continue
+        frag = original[i1:i2].strip()
+        if not frag:
+            continue
+        if 2 <= len(frag) <= 4 and is_name_shaped(frag, allow_extra_surnames=True):
+            _DOC_CONFIRMED_NAMES.add(frag)
+            continue
+        # 连写姓名串：切分成单个姓名后逐个登记
+        if len(frag) >= 6:
+            toks = _segment_name_chain(frag, set(_get_gated_surnames()),
+                                       _get_name_pool_set())
+            if toks:
+                for tk in toks:
+                    if is_name_shaped(tk, allow_extra_surnames=True):
+                        _DOC_CONFIRMED_NAMES.add(tk)
+
+
+def _propagate_confirmed_names(path: Path, counts: dict) -> None:
+    """把已确认姓名在（同一部件内的）所有出现处一并遮盖。"""
+    if not _DOC_CONFIRMED_NAMES:
+        return
+    from lxml import etree
+
+    parser = etree.XMLParser(remove_blank_text=False, recover=True)
+    tree = etree.parse(str(path), parser)
+    root = tree.getroot()
+    changed = False
+    for p in root.iter(f"{W}p"):
+        t_nodes = [t for r in p.iter(f"{W}r") for t in r.iter(f"{W}t")]
+        if not t_nodes:
+            continue
+        texts = [t.text or "" for t in t_nodes]
+        combined = "".join(texts)
+        if not combined:
+            continue
+        new_combined = combined
+        for name in _DOC_CONFIRMED_NAMES:
+            if len(name) < 3 or name not in new_combined:
+                continue
+            # 只传播 3 字以上姓名（2 字与地名/机构词同形，实测把
+            # 「南平自来水」「洪山支行」误遮成「XXX自来水」「XXX支行」）
+            pos = new_combined.find(name)
+            while pos != -1:
+                tail = new_combined[pos + len(name):pos + len(name) + 3]
+                if tail.startswith(("支行", "分行", "银行", "公司", "自来水",
+                                    "大学", "学院", "政府", "医院")):
+                    pos = new_combined.find(name, pos + 1)
+                    continue
+                new_combined = (new_combined[:pos] + "XXX"
+                                + new_combined[pos + len(name):])
+                pos = new_combined.find(name, pos + 3)
+        if new_combined == combined:
+            continue
+        new_texts = _redistribute_paragraph(texts, new_combined)
+        for t, nt in zip(t_nodes, new_texts):
+            if (t.text or "") != nt:
+                t.text = nt
+        changed = True
+        counts["姓名传播"] = counts.get("姓名传播", 0) + 1
+    if changed:
+        tree.write(str(path), xml_declaration=True, encoding="UTF-8", standalone=True)
 
 
 def _redistribute_text_nodes(t_nodes: list, redacted: str) -> None:
@@ -625,6 +724,7 @@ def _process_word_xml_with_llm(path: Path, detector=None, label: str = "") -> di
         redacted = apply_redactions(combined)
         if redacted == combined:
             continue
+        _record_confirmed_names(combined, redacted)
 
         new_texts = _redistribute_paragraph(texts, redacted)
         for t, nt in zip(t_nodes, new_texts):

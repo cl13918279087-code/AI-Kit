@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "enable_bank_card": false,
-  "ruleset_version": "1.7.0",
+  "ruleset_version": "1.7.1",
   "replacement": {
     "EMAIL": "XXXXX@XXXXX",
     "IP": "X.X.X.X",
