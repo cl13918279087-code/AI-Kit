@@ -6423,7 +6423,7 @@ def _segment_name_chain(run: str, surnames: set, pool: set):
     返回 (tokens, score)；无法完整切分返回 None。
     """
     n = len(run)
-    memo = {}
+    memo: dict = {}
 
     def dp(i: int):
         if i == n:
